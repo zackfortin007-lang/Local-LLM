@@ -210,12 +210,6 @@ object FusionCampaignCodec {
 private fun JSONObject.required(key: String): String =
     optString(key).takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("Missing $key")
 
-private fun JSONObject.array(key: String, decode: (JSONObject) -> Any): List<Any> {
-    val a = optJSONArray(key) ?: return emptyList()
-    require(a.length() <= FusionCampaignState.MAX_COLLECTION_SIZE) { "$key is too large" }
-    return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(decode) }
-}
-
 private inline fun <reified T> JSONObject.array(key: String, crossinline decode: (JSONObject) -> T): List<T> {
     val a = optJSONArray(key) ?: return emptyList()
     require(a.length() <= FusionCampaignState.MAX_COLLECTION_SIZE) { "$key is too large" }
