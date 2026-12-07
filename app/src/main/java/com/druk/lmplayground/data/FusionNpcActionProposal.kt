@@ -140,7 +140,7 @@ object FusionNpcActionCompletionResolver {
             memories = (npc.memories + "Completed action: " + started.summary.substringAfter(": ")).takeLast(100),
         )
         val event = WorldEvent(
-            id = "$" + "startedEventId:completed", timestamp = timestamp, type = "npc_action_completed",
+            id = startedEventId + ":completed", timestamp = timestamp, type = "npc_action_completed",
             summary = started.summary, actorIds = listOf(npc.id), locationId = npc.currentLocationId,
         )
         return FusionCampaignReducer.apply(current, current.revision, listOf(
