@@ -30,6 +30,7 @@ import com.druk.lmplayground.data.LocationState
 import com.druk.lmplayground.data.NpcState
 import com.druk.lmplayground.data.NpcRoutineEntry
 import com.druk.lmplayground.data.FusionNpcRoutinePlanner
+import com.druk.lmplayground.data.FusionNpcRoutineTravelResolver
 import com.druk.lmplayground.data.PlayerState
 import com.druk.lmplayground.data.QuestState
 import com.druk.lmplayground.data.WorldEvent
@@ -761,6 +762,56 @@ class FusionCampaignStateTest {
         val invalid = state.copy(npcs = listOf(NpcState("ari", "Ari",
             dailyRoutine = listOf(NpcRoutineEntry(1440, 0, " " , "missing")))))
         assertTrue(invalid.validate().isNotEmpty())
+    }
+
+
+    @Test
+    fun routineTravelProposalMovesNpcOneConnectedStepOnly() {
+        val state = FusionCampaignState(
+            campaignId = "routine-travel",
+            revision = 8,
+            world = com.druk.lmplayground.data.WorldState(currentTime = "08:00"),
+            locations = listOf(
+                LocationState("home", "Home", connectedLocationIds = listOf("street")),
+                LocationState("street", "Street", connectedLocationIds = listOf("home", "market")),
+                LocationState("market", "Market", connectedLocationIds = listOf("street")),
+            ),
+            npcs = listOf(NpcState("ari", "Ari", currentLocationId = "home",
+                dailyRoutine = listOf(NpcRoutineEntry(7 * 60, 180, "Open the market", "market")))),
+        )
+        val proposal = FusionNpcRoutineTravelResolver.proposalsAt(state, 8 * 60).single()
+        assertEquals(listOf("home", "street", "market"), proposal.route)
+        assertEquals(7 * 60, proposal.startMinute)
+        val result = FusionNpcRoutineTravelResolver.approveOneStep(state, proposal, 8 * 60, 999L)
+            as FusionCampaignApplyResult.Applied
+        assertEquals("street", result.state.npcs.single().currentLocationId)
+        assertEquals("home", state.npcs.single().currentLocationId)
+        assertEquals("npc_travelled", result.state.events.single().type)
+        assertEquals(999L, result.state.events.single().timestamp)
+    }
+
+    @Test
+    fun routineTravelRejectsStaleProposalAndUnreachableRoutineDestination() {
+        val state = FusionCampaignState(
+            campaignId = "routine-travel-validation",
+            revision = 2,
+            world = com.druk.lmplayground.data.WorldState(currentTime = "08:00"),
+            locations = listOf(
+                LocationState("home", "Home", connectedLocationIds = listOf("street")),
+                LocationState("street", "Street", connectedLocationIds = listOf("home")),
+                LocationState("island", "Island"),
+            ),
+            npcs = listOf(NpcState("ari", "Ari", currentLocationId = "home",
+                dailyRoutine = listOf(NpcRoutineEntry(7 * 60, 180, "Visit island", "island")))),
+        )
+        assertTrue(FusionNpcRoutineTravelResolver.proposalsAt(state, 8 * 60).isEmpty())
+        val reachableState = state.copy(
+            locations = state.locations.map { if (it.id == "home") it.copy(connectedLocationIds = listOf("street", "island")) else it },
+        )
+        val proposal = FusionNpcRoutineTravelResolver.proposalsAt(reachableState, 8 * 60).single()
+        val stale = FusionNpcRoutineTravelResolver.approveOneStep(reachableState.copy(revision = 3), proposal, 8 * 60)
+        assertTrue(stale is FusionCampaignApplyResult.Rejected)
+        assertEquals("home", reachableState.npcs.single().currentLocationId)
     }
 
 }
