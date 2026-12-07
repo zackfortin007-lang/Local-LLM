@@ -3273,6 +3273,13 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
                 folderId = _currentFolderId.value
             )
         )
+        val campaignState = _fusionCampaignState.value
+        if (campaignState != null) {
+            val metadata = ConversationMetadata.parse(null)
+                .putFusionCampaignState(campaignState)
+                .toJson()
+            chatRepository?.updateSessionMetadata(id, metadata)
+        }
         _currentSessionId.postValue(id)
         return id
     }
@@ -3329,7 +3336,7 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             repo.updateSessionMetadata(sessionId, updated)
         }
         val currentPrompt = _systemPrompt.value.orEmpty()
-        applySystemPrompt(_systemPromptId.value, currentPrompt)
+        applySystemPrompt(_systemPromptId.value, currentPrompt, forceRefresh = true)
     }
 
     private suspend fun persistMessage(sessionId: String, message: Message) {
@@ -3519,10 +3526,10 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
      * method also supports mid-chat swaps (history replay handles it).
      */
     @MainThread
-    fun applySystemPrompt(promptId: String?, text: String) {
+    fun applySystemPrompt(promptId: String?, text: String, forceRefresh: Boolean = false) {
         val current = _systemPrompt.value.orEmpty()
         val currentId = _systemPromptId.value
-        if (current == text && currentId == promptId) return
+        if (!forceRefresh && current == text && currentId == promptId) return
 
         // Pre-validate BEFORE mutating any state. Without this, an
         // oversized prompt would set _systemPrompt (UI shows the new
