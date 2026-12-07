@@ -8,6 +8,8 @@ import org.json.JSONObject
  * conversation (first use: the web_search link map) without adding a column per
  * feature. Parse from the stored string, read/modify, then write [toJson] back.
  */
+enum class ConversationMode { GENERAL, FUSION }
+
 class ConversationMetadata private constructor(private val obj: JSONObject) {
 
     fun getString(key: String): String? =
@@ -42,6 +44,15 @@ class ConversationMetadata private constructor(private val obj: JSONObject) {
         return this
     }
 
+    /** Conversation purpose is scoped to one chat; ordinary chats remain GENERAL by default. */
+    fun getConversationMode(): ConversationMode =
+        getString(KEY_CONVERSATION_MODE)?.let { value ->
+            runCatching { ConversationMode.valueOf(value) }.getOrNull()
+        } ?: ConversationMode.GENERAL
+
+    fun putConversationMode(mode: ConversationMode): ConversationMetadata =
+        putString(KEY_CONVERSATION_MODE, mode.name)
+
     /** Read the campaign snapshot without disturbing metadata owned by other features. */
     fun getFusionCampaignState(): FusionCampaignState? {
         val payload = getString(KEY_FUSION_CAMPAIGN) ?: return null
@@ -58,6 +69,7 @@ class ConversationMetadata private constructor(private val obj: JSONObject) {
         /** Key for the web_search reference -> URL map. */
         const val KEY_WEB_LINKS = "webLinks"
         const val KEY_FUSION_CAMPAIGN = "fusionCampaignV1"
+        const val KEY_CONVERSATION_MODE = "conversationModeV1"
 
         fun parse(json: String?): ConversationMetadata {
             if (json.isNullOrBlank()) return ConversationMetadata(JSONObject())
