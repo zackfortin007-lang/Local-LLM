@@ -10,6 +10,7 @@ import com.druk.lmplayground.data.FusionNpcDecisionEngine
 import com.druk.lmplayground.data.FusionNpcActionProposalBuilder
 import com.druk.lmplayground.data.FusionNpcActionType
 import com.druk.lmplayground.data.FusionNpcActionResolver
+import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
@@ -255,7 +256,7 @@ class FusionCampaignStateTest {
         assertTrue(result is FusionCampaignApplyResult.Applied)
         val updated = (result as FusionCampaignApplyResult.Applied).state
         assertEquals(6L, updated.revision)
-        assertEquals("npc_action_started", updated.events.single().type)
+        assertEquals("npc_action_started:SEEK_FOOD", updated.events.single().type)
         assertEquals("Ari: Find food", updated.events.single().summary)
         assertEquals("market", updated.events.single().locationId)
         assertEquals(listOf("Old memory", "Started action: Find food"), updated.npcs.single().memories)
@@ -263,6 +264,29 @@ class FusionCampaignStateTest {
         assertTrue(FusionNpcActionResolver.approveAndStart(updated, proposal) is FusionCampaignApplyResult.Rejected)
         assertEquals(5L, state.revision)
         assertTrue(state.events.isEmpty())
+    }
+
+
+    @Test
+    fun completingNpcActionAppliesOnlyPlayerConfirmedNeedAndRecordsHistory() {
+        val initial = FusionCampaignState(
+            campaignId = "complete",
+            npcs = listOf(NpcState("npc", "Ari", needs = mapOf("hunger" to 90, "thirst" to 40))),
+        )
+        val proposal = FusionNpcActionProposalBuilder.build(initial).single()
+        val started = FusionNpcActionResolver.approveAndStart(initial, proposal, timestamp = 10L)
+            as FusionCampaignApplyResult.Applied
+        val eventId = started.state.events.single().id
+
+        val completed = FusionNpcActionCompletionResolver.complete(started.state, eventId, timestamp = 20L)
+            as FusionCampaignApplyResult.Applied
+
+        assertEquals(0, completed.state.npcs.single().needs["hunger"])
+        assertEquals(40, completed.state.npcs.single().needs["thirst"])
+        assertEquals("npc_action_completed", completed.state.events.last().type)
+        assertTrue(completed.state.npcs.single().memories.last().startsWith("Completed action:"))
+        assertTrue(FusionNpcActionCompletionResolver.complete(completed.state, eventId) is FusionCampaignApplyResult.Rejected)
+        assertEquals(90, initial.npcs.single().needs["hunger"])
     }
 
     @Test
