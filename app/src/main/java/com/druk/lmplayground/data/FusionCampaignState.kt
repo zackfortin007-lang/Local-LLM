@@ -30,11 +30,20 @@ data class FusionCampaignState(
         if (campaignId.isBlank()) add("Campaign ID is required")
         if (schemaVersion !in 1..CURRENT_SCHEMA_VERSION) add("Unsupported campaign schema version")
         if (revision < 0) add("Revision cannot be negative")
+        if (npcs.any { it.id.isBlank() || it.name.isBlank() }) add("Every NPC needs an ID and name")
+        if (quests.any { it.id.isBlank() || it.title.isBlank() }) add("Every quest needs an ID and title")
+        if (locations.any { it.id.isBlank() || it.name.isBlank() }) add("Every location needs an ID and name")
+        if (factions.any { it.id.isBlank() || it.name.isBlank() }) add("Every faction needs an ID and name")
         if (npcs.map { it.id }.distinct().size != npcs.size) add("NPC IDs must be unique")
         if (quests.map { it.id }.distinct().size != quests.size) add("Quest IDs must be unique")
         if (locations.map { it.id }.distinct().size != locations.size) add("Location IDs must be unique")
         if (factions.map { it.id }.distinct().size != factions.size) add("Faction IDs must be unique")
+        if (inventory.any { it.itemId.isBlank() || it.name.isBlank() }) add("Every inventory item needs an ID and name")
         if (inventory.any { it.quantity < 0 }) add("Inventory quantity cannot be negative")
+        if (npcs.size > MAX_COLLECTION_SIZE || quests.size > MAX_COLLECTION_SIZE ||
+            locations.size > MAX_COLLECTION_SIZE || factions.size > MAX_COLLECTION_SIZE ||
+            inventory.size > MAX_COLLECTION_SIZE || relationships.size > MAX_COLLECTION_SIZE
+        ) add("Campaign collection is too large")
     }
 
     companion object {
