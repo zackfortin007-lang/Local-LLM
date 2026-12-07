@@ -13,6 +13,7 @@ import com.druk.lmplayground.data.FusionNpcActionResolver
 import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionTravelResolver
+import com.druk.lmplayground.data.FusionEncounterResolver
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
 import com.druk.lmplayground.data.InventoryEntry
@@ -417,6 +418,55 @@ class FusionCampaignStateTest {
             LocationState("road", "Road"),
         ))
         assertTrue(duplicate.validate().any { it.contains("unique") })
+    }
+
+
+    @Test
+    fun encounterDetectionFindsCoLocatedPlayerAndNpcWithoutMutatingState() {
+        val state = FusionCampaignState(
+            campaignId = "encounter",
+            world = WorldState(currentLocationId = "market"),
+            player = PlayerState(name = "Mira"),
+            locations = listOf(LocationState("market", "Market")),
+            npcs = listOf(
+                NpcState("a", "Ari", currentLocationId = "market"),
+                NpcState("b", "Bram", currentLocationId = "market"),
+                NpcState("c", "Cira", currentLocationId = "home"),
+                NpcState("dead", "Dax", currentLocationId = "market", status = "dead"),
+            ),
+        )
+        val proposals = FusionEncounterResolver.findAtLocation(state)
+        assertEquals(3, proposals.size)
+        assertTrue(proposals.any { it.actorIds == listOf("player", "a") })
+        assertTrue(proposals.any { it.actorIds == listOf("player", "b") })
+        assertTrue(proposals.any { it.actorIds == listOf("a", "b") })
+        assertTrue(proposals.none { "dead" in it.actorIds || "c" in it.actorIds })
+        assertTrue(state.events.isEmpty())
+        assertTrue(state.npcs.all { it.memories.isEmpty() })
+    }
+
+    @Test
+    fun encounterRecordingPersistsMemoryAndRejectsStaleOrSeparatedActors() {
+        val state = FusionCampaignState(
+            campaignId = "meet",
+            revision = 4,
+            world = WorldState(currentLocationId = "square"),
+            player = PlayerState(name = "Mira"),
+            locations = listOf(LocationState("square", "Town square")),
+            npcs = listOf(NpcState("npc", "Ari", currentLocationId = "square")),
+        )
+        val proposal = FusionEncounterResolver.findAtLocation(state).single()
+        val recorded = FusionEncounterResolver.record(state, proposal, timestamp = 100L)
+            as FusionCampaignApplyResult.Applied
+        assertEquals("encounter_recorded", recorded.state.events.single().type)
+        assertEquals(listOf("player", "npc"), recorded.state.events.single().actorIds)
+        assertTrue(recorded.state.npcs.single().memories.single().contains("Mira"))
+        assertTrue(FusionEncounterResolver.record(recorded.state, proposal) is FusionCampaignApplyResult.Rejected)
+        val stale = state.copy(revision = 5)
+        assertTrue(FusionEncounterResolver.record(stale, proposal) is FusionCampaignApplyResult.Rejected)
+        val separated = state.copy(npcs = listOf(state.npcs.single().copy(currentLocationId = "elsewhere")))
+        assertTrue(FusionEncounterResolver.record(separated, proposal) is FusionCampaignApplyResult.Rejected)
+        assertTrue(state.events.isEmpty())
     }
 
     @Test
