@@ -3319,6 +3319,22 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
      * Save the canonical campaign snapshot to this chat and refresh the active
      * model preamble. Passing null detaches the campaign from the conversation.
      */
+    /** Switch only this chat between ordinary assistant use and the optional FUSION workspace. */
+    @MainThread
+    fun setConversationMode(mode: ConversationMode) {
+        if (_isGenerating.value == true) return
+        _conversationMode.value = mode
+        val sessionId = _currentSessionId.value ?: return
+        viewModelScope.launch {
+            val repo = chatRepository ?: return@launch
+            val existing = repo.getSession(sessionId)?.metadata
+            val updated = ConversationMetadata.parse(existing)
+                .putConversationMode(mode)
+                .toJson()
+            repo.updateSessionMetadata(sessionId, updated)
+        }
+    }
+
     @MainThread
     fun saveFusionCampaignState(state: FusionCampaignState?) {
         val errors = state?.validate().orEmpty()
