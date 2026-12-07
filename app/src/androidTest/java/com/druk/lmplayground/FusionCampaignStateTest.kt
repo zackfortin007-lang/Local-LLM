@@ -9,6 +9,7 @@ import com.druk.lmplayground.data.FusionNpcSimulation
 import com.druk.lmplayground.data.FusionNpcDecisionEngine
 import com.druk.lmplayground.data.FusionNpcActionProposalBuilder
 import com.druk.lmplayground.data.FusionNpcActionType
+import com.druk.lmplayground.data.FusionNpcActionResolver
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
@@ -237,6 +238,51 @@ class FusionCampaignStateTest {
         assertEquals(listOf("The cave is nearby"), proposals[1].privateKnownFacts)
         assertEquals(4L, proposals[0].baseRevision)
         assertTrue(proposals[0].privateKnownFacts.none { it == "The cave is nearby" })
+    }
+
+    @Test
+    fun approvingNpcActionRecordsStartedEventAndNpcMemoryOnlyOnce() {
+        val state = FusionCampaignState(
+            campaignId = "approve",
+            revision = 5,
+            npcs = listOf(NpcState("npc", "Ari", needs = mapOf("hunger" to 90),
+                currentLocationId = "market", memories = listOf("Old memory"))),
+        )
+        val proposal = FusionNpcActionProposalBuilder.build(state).single()
+
+        val result = FusionNpcActionResolver.approveAndStart(state, proposal, timestamp = 123L)
+
+        assertTrue(result is FusionCampaignApplyResult.Applied)
+        val updated = (result as FusionCampaignApplyResult.Applied).state
+        assertEquals(6L, updated.revision)
+        assertEquals("npc_action_started", updated.events.single().type)
+        assertEquals("Ari: Find food", updated.events.single().summary)
+        assertEquals("market", updated.events.single().locationId)
+        assertEquals(listOf("Old memory", "Started action: Find food"), updated.npcs.single().memories)
+        assertEquals(90, updated.npcs.single().needs["hunger"])
+        assertTrue(FusionNpcActionResolver.approveAndStart(updated, proposal) is FusionCampaignApplyResult.Rejected)
+        assertEquals(5L, state.revision)
+        assertTrue(state.events.isEmpty())
+    }
+
+    @Test
+    fun approvingNpcActionRejectsWrongCampaignStaleAndDeadNpc() {
+        val state = FusionCampaignState(
+            campaignId = "approve",
+            revision = 2,
+            npcs = listOf(NpcState("npc", "Ari", needs = mapOf("thirst" to 90))),
+        )
+        val proposal = FusionNpcActionProposalBuilder.build(state).single()
+        val wrongCampaign = FusionNpcActionResolver.approveAndStart(
+            state, proposal.copy(campaignId = "other")
+        )
+        assertTrue(wrongCampaign is FusionCampaignApplyResult.Rejected)
+
+        val staleState = state.copy(revision = 3)
+        assertTrue(FusionNpcActionResolver.approveAndStart(staleState, proposal) is FusionCampaignApplyResult.Rejected)
+
+        val deadState = state.copy(npcs = listOf(state.npcs.single().copy(status = "dead")))
+        assertTrue(FusionNpcActionResolver.approveAndStart(deadState, proposal) is FusionCampaignApplyResult.Rejected)
     }
 
     @Test
