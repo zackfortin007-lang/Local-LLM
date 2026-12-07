@@ -262,6 +262,7 @@ class ConversationFragment : Fragment() {
             var fusionRequest by remember { mutableStateOf("") }
             var fusionWorkKind by remember { mutableStateOf(FusionWorkKind.RPG_WORLD_CREATION) }
             val fusionWorkflowResult by viewModel.fusionWorkflowResult.observeAsState()
+            val fusionWorkflowRunning by viewModel.fusionWorkflowRunning.observeAsState(false)
             val fusionCampaign by viewModel.fusionCampaignState.observeAsState()
             val conversationMode by viewModel.conversationMode.observeAsState(ConversationMode.GENERAL)
             // Image add-on of the loaded model that is not downloaded yet (null = nothing
@@ -881,7 +882,7 @@ class ConversationFragment : Fragment() {
                             }
                             if (conversationMode == ConversationMode.FUSION) {
                                 TextButton(onClick = { showFusionRunDialog = true }) {
-                                    Text("Lancer spécialistes")
+                                    Text(if (fusionWorkflowRunning) "FUSION en cours…" else "Lancer spécialistes")
                                 }
                             }
                             if (fusionCampaign != null) {
