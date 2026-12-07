@@ -73,6 +73,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
+import com.druk.lmplayground.data.FusionCampaignState
+import com.druk.lmplayground.data.WorldState
+import com.druk.lmplayground.data.PlayerState
 import com.druk.lmplayground.files.AttachmentKind
 import com.druk.lmplayground.files.StagedState
 import androidx.core.os.bundleOf
@@ -248,11 +251,28 @@ class ConversationFragment : Fragment() {
             val pendingRamWarning by viewModel.pendingRamWarning.observeAsState()
             val modelLoadError by viewModel.modelLoadError.observeAsState()
             var showParamsSheet by remember { mutableStateOf(false) }
+            var showFusionEditor by remember { mutableStateOf(false) }
+            val fusionCampaign by viewModel.fusionCampaignState.observeAsState()
             // Image add-on of the loaded model that is not downloaded yet (null = nothing
             // to offer), whether it is being fetched now, and the prompt asking for it.
             val visionAddOn by viewModel.visionAddOn.observeAsState()
             val visionAddOnDownloading by viewModel.visionAddOnDownloading.observeAsState(false)
             var showVisionAddOnDialog by remember { mutableStateOf(false) }
+
+            if (showFusionEditor) {
+                FusionCampaignEditorDialog(
+                    initial = fusionCampaign,
+                    onDismiss = { showFusionEditor = false },
+                    onSave = { state ->
+                        viewModel.saveFusionCampaignState(state)
+                        showFusionEditor = false
+                    },
+                    onRemove = {
+                        viewModel.saveFusionCampaignState(null)
+                        showFusionEditor = false
+                    }
+                )
+            }
 
             // Surface transient ViewModel errors (e.g. message-too-large)
             // as Toasts. The ViewModel can't show UI directly, so we
@@ -741,6 +761,11 @@ class ConversationFragment : Fragment() {
                                 imageTokens = imageTokenCounts
                             )
                         }
+
+                        TextButton(
+                            onClick = { showFusionEditor = true },
+                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 12.dp)
+                        ) { Text(if (fusionCampaign == null) "＋ FUSION" else "FUSION • " + (fusionCampaign?.npcs?.size ?: 0) + " PNJ") }
 
                         // ---- Frosted top bar, floating over the content ----
                         ConversationBar(
