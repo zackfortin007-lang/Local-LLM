@@ -3319,6 +3319,78 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
      * Save the canonical campaign snapshot to this chat and refresh the active
      * model preamble. Passing null detaches the campaign from the conversation.
      */
+    /**
+     * Build a sequential specialist runner backed by the currently loaded model.
+     * The lifecycle mutex remains held through session destruction, so reloads
+     * and benchmarks cannot unload the model during specialist inference.
+     * Remote providers require an explicit opt-in. LiteRT is not yet supported.
+     */
+    @MainThread
+    fun createFusionAgentRunner(allowRemote: Boolean = false): com.druk.lmplayground.data.FusionGenerationBackendRunner? {
+        if (_isModelReady.value != true || _isGenerating.value == true ||
+            generatingJob?.isActive == true || benchmarkJob?.isActive == true) {
+            _loadedModelStatus.postValue("FUSION indisponible : termine la génération ou le benchmark en cours.")
+            return null
+        }
+        if (_loadedModel.value?.filename?.endsWith(".litertlm") == true) {
+            _loadedModelStatus.postValue("FUSION multi-session n'est pas encore compatible avec LiteRT-LM.")
+            return null
+        }
+
+        val settings = com.druk.lmplayground.data.FusionSessionSettings(
+            contextSize = (_generationParams.value?.contextSize ?: 2048).coerceIn(256, 8192),
+            temperature = 0.7f,
+            topP = 0.9f,
+            repetitionPenalty = 1.05f,
+            topK = 40,
+            minP = 0.05f,
+            seed = -1,
+            thinkingBudget = 512,
+            kvCacheType = 1,
+        )
+        val sessionFactory = com.druk.lmplayground.data.FusionIsolatedSessionFactory(
+            settings = settings,
+            allowRemote = allowRemote,
+        )
+
+        return com.druk.lmplayground.data.FusionGenerationBackendRunner(
+            leaseFactory = com.druk.lmplayground.data.FusionBackendLeaseFactory { agent ->
+                modelLifecycleMutex.lock()
+                try {
+                    check(_isModelReady.value == true) { "Aucun modèle FUSION prêt." }
+                    check(_isGenerating.value != true && generatingJob?.isActive != true) {
+                        "La conversation normale est en cours de génération."
+                    }
+                    check(benchmarkJob?.isActive != true) { "Un benchmark est en cours." }
+                    val provider = llamaModel as? com.druk.lmplayground.data.FusionIsolatedSessionProvider
+                        ?: error("Le modèle actif ne prend pas en charge les sessions FUSION isolées.")
+                    check(!provider.fusionProviderIsRemote || allowRemote) {
+                        "L'utilisation d'un modèle distant doit être activée explicitement."
+                    }
+                    val roleNames = agent.supportedRoles.joinToString(", ")
+                    val systemPrompt = "You are an isolated FUSION specialist (${agent.displayName}). " +
+                        "Your supported roles are: $roleNames. Follow the task precisely. " +
+                        "Do not claim to have changed files, run tests, or executed tools."
+                    val backend = sessionFactory.create(provider, systemPrompt)
+                    object : com.druk.lmplayground.data.FusionBackendLease {
+                        override val backend = backend
+                        override fun close() {
+                            try {
+                                backend.destroy()
+                            } finally {
+                                modelLifecycleMutex.unlock()
+                            }
+                        }
+                    }
+                } catch (failure: Throwable) {
+                    modelLifecycleMutex.unlock()
+                    throw failure
+                }
+            },
+            maxConcurrentInvocations = 1,
+        )
+    }
+
     /** Switch only this chat between ordinary assistant use and the optional FUSION workspace. */
     @MainThread
     fun setConversationMode(mode: ConversationMode) {
