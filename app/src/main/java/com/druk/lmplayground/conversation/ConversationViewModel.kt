@@ -1678,6 +1678,7 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             if (loaded != null && loaded.filename.endsWith(".litertlm")) {
                 _currentSessionId.value = null
                 _fusionCampaignState.value = null
+                _conversationMode.value = ConversationMode.GENERAL
                 fusionCampaignPromptBlock = ""
                 uiState.resetMessages()
                 _contextUsedTokens.postValue(0)
@@ -3276,13 +3277,11 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
                 folderId = _currentFolderId.value
             )
         )
-        val campaignState = _fusionCampaignState.value
-        if (campaignState != null) {
-            val metadata = ConversationMetadata.parse(null)
-                .putFusionCampaignState(campaignState)
-                .toJson()
-            chatRepository?.updateSessionMetadata(id, metadata)
-        }
+        val metadata = ConversationMetadata.parse(null)
+            .putConversationMode(_conversationMode.value ?: ConversationMode.GENERAL)
+            .putFusionCampaignState(_fusionCampaignState.value)
+            .toJson()
+        chatRepository?.updateSessionMetadata(id, metadata)
         _currentSessionId.postValue(id)
         return id
     }
@@ -3500,6 +3499,7 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             _currentSessionId.value = null
             _sessionModelHint.value = null
             _fusionCampaignState.value = null
+            _conversationMode.value = ConversationMode.GENERAL
             fusionCampaignPromptBlock = ""
             uiState.resetMessages()
             // Fresh conversation starts with no web_search references.
