@@ -14,7 +14,7 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - [x] Add an independent per-conversation mode marker: GENERAL (default for old and new chats) or FUSION.
 - [x] Persist the selected mode in the existing generic conversation metadata, without a Room schema migration and without overwriting web-link or campaign metadata.
 - [x] Expose a mode switch in the conversation UI; opening another chat restores that chat's own mode.
-- [ ] Ensure every FUSION-only prompt, tool, agent workflow and campaign operation is gated by the current conversation's FUSION mode, while all existing general chat behavior remains unchanged.
+- [x] Gate the campaign context preamble behind the current conversation's FUSION mode; switching to GENERAL removes it from the active model session, and switching back restores it from that chat's saved campaign.
 - [ ] Add UI and integration tests for switching modes, opening old chats, starting new chats, and verifying that campaign context never leaks into GENERAL conversations.
 
 ## Non-negotiable design principles
