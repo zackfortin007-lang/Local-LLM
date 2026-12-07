@@ -37,6 +37,8 @@ import com.druk.lmplayground.data.ChatRepository
 import com.druk.lmplayground.data.ChatSessionEntity
 import com.druk.lmplayground.data.FolderEntity
 import com.druk.lmplayground.data.ConversationMetadata
+import com.druk.lmplayground.data.FusionCampaignState
+import com.druk.lmplayground.data.FusionCampaignContextBuilder
 import com.druk.lmplayground.data.MemoryNoteEntity
 import com.druk.lmplayground.download.DownloadRepository
 import com.druk.lmplayground.data.MemoryRepository
@@ -386,6 +388,10 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
 
     @Volatile
     private var memoryPromptBlock: String = ""
+    /** Campaign context is scoped to the currently opened chat and never shared across sessions. */
+    private var fusionCampaignPromptBlock: String = ""
+    private val _fusionCampaignState = MutableLiveData<FusionCampaignState?>(null)
+    val fusionCampaignState: LiveData<FusionCampaignState?> = _fusionCampaignState
 
     private val memoryObserver = Observer<List<MemoryNoteEntity>> { notes ->
         memoryPromptBlock = buildMemoryBlock(notes)
@@ -1522,6 +1528,7 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             val block = memoryPromptBlock
             if (block.isNotEmpty()) parts.add(block)
         }
+        if (fusionCampaignPromptBlock.isNotBlank()) parts.add(fusionCampaignPromptBlock)
         if (userPrompt.isNotBlank()) parts.add(userPrompt)
         return parts.joinToString("\n\n")
     }
@@ -1667,6 +1674,8 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             val loaded = _loadedModel.value
             if (loaded != null && loaded.filename.endsWith(".litertlm")) {
                 _currentSessionId.value = null
+                _fusionCampaignState.value = null
+                fusionCampaignPromptBlock = ""
                 uiState.resetMessages()
                 _contextUsedTokens.postValue(0)
                 loadModel(loaded, forceLoad = true)
@@ -1681,6 +1690,8 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
                 val prevSession = llamaSession
 
                 _currentSessionId.value = null
+                _fusionCampaignState.value = null
+                fusionCampaignPromptBlock = ""
                 uiState.resetMessages()
                 _contextUsedTokens.postValue(preambleTokenEstimate())
 
@@ -3295,6 +3306,32 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
         repo.updateSessionMetadata(sessionId, updated)
     }
 
+    /**
+     * Save the canonical campaign snapshot to this chat and refresh the active
+     * model preamble. Passing null detaches the campaign from the conversation.
+     */
+    @MainThread
+    fun saveFusionCampaignState(state: FusionCampaignState?) {
+        val errors = state?.validate().orEmpty()
+        if (errors.isNotEmpty()) {
+            _userError.postValue(errors.joinToString("; "))
+            return
+        }
+        _fusionCampaignState.value = state
+        fusionCampaignPromptBlock = state?.let { FusionCampaignContextBuilder.build(it) }.orEmpty()
+        val sessionId = _currentSessionId.value ?: return
+        viewModelScope.launch {
+            val repo = chatRepository ?: return@launch
+            val existing = repo.getSession(sessionId)?.metadata
+            val updated = ConversationMetadata.parse(existing)
+                .putFusionCampaignState(state)
+                .toJson()
+            repo.updateSessionMetadata(sessionId, updated)
+        }
+        val currentPrompt = _systemPrompt.value.orEmpty()
+        applySystemPrompt(_systemPromptId.value, currentPrompt)
+    }
+
     private suspend fun persistMessage(sessionId: String, message: Message) {
         // Single mapper so attachment columns are never written by only one path.
         chatRepository?.insertMessage(message.toChatMessageEntity(sessionId))
@@ -3313,6 +3350,12 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
                 null
             } ?: return@launch
             val sessionEntity = chatRepository?.getSession(sessionId)
+            val campaignState = sessionEntity?.metadata?.let(ConversationMetadata::parse)
+                ?.getFusionCampaignState()
+            _fusionCampaignState.postValue(campaignState)
+            fusionCampaignPromptBlock = campaignState?.let {
+                FusionCampaignContextBuilder.build(it)
+            }.orEmpty()
             val uiMessages = messages.map { entity ->
                 val (variants, variantIndex) = variantsFromJson(entity.variantsJson)
                 Message(
@@ -3445,6 +3488,8 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
 
             _currentSessionId.value = null
             _sessionModelHint.value = null
+            _fusionCampaignState.value = null
+            fusionCampaignPromptBlock = ""
             uiState.resetMessages()
             // Fresh conversation starts with no web_search references.
             toolRegistry.webLinkStore.clear()
@@ -3666,6 +3711,8 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
     private suspend fun startFreshChatAfterDelete() {
         _currentSessionId.value = null
         _sessionModelHint.value = null
+        _fusionCampaignState.value = null
+        fusionCampaignPromptBlock = ""
         uiState.resetMessages()
         toolRegistry.webLinkStore.clear()
         _contextUsedTokens.postValue(0)
