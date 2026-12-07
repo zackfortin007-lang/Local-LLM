@@ -12,6 +12,7 @@ sealed interface FusionCampaignChange {
     data class DiscoverLocation(val locationId: String) : FusionCampaignChange
     data class UpsertNpc(val npc: NpcState) : FusionCampaignChange
     data class UpsertQuest(val quest: QuestState) : FusionCampaignChange
+    data class UpsertRelationship(val relationship: RelationshipState) : FusionCampaignChange
     data class CompleteQuestObjective(val questId: String, val objective: String) : FusionCampaignChange
     data class SetPlayerResources(val resources: Map<String, Int>) : FusionCampaignChange
     data class AddInventory(val item: InventoryEntry) : FusionCampaignChange
@@ -70,6 +71,13 @@ object FusionCampaignReducer {
                     is FusionCampaignChange.UpsertNpc -> {
                         require(change.npc.id.isNotBlank() && change.npc.name.isNotBlank()) { "NPC needs an ID and name" }
                         next.copy(npcs = next.npcs.filterNot { it.id == change.npc.id } + change.npc)
+                    }
+                    is FusionCampaignChange.UpsertRelationship -> {
+                        val relationship = change.relationship
+                        require(relationship.characterId.isNotBlank() && relationship.targetId.isNotBlank()) { "Relationship needs two character IDs" }
+                        require(relationship.characterId != relationship.targetId) { "A character cannot have a relationship with itself" }
+                        require(relationship.trust in -100..100 && relationship.affinity in -100..100) { "Relationship values must be between -100 and 100" }
+                        next.copy(relationships = next.relationships.filterNot { it.characterId == relationship.characterId && it.targetId == relationship.targetId } + relationship)
                     }
                     is FusionCampaignChange.UpsertQuest -> {
                         require(change.quest.id.isNotBlank() && change.quest.title.isNotBlank()) { "Quest needs an ID and title" }
