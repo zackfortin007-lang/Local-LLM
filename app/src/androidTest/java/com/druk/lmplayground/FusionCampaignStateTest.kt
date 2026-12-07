@@ -594,4 +594,60 @@ class FusionCampaignStateTest {
         )) is FusionCampaignApplyResult.Rejected)
     }
 
+
+    @Test
+    fun npcToNpcSocialInteractionUpdatesBothPerspectivesAndBothMemories() {
+        val state = FusionCampaignState(
+            campaignId = "npc-friendship",
+            revision = 6,
+            locations = listOf(LocationState("inn", "Inn")),
+            npcs = listOf(
+                NpcState("ari", "Ari", currentLocationId = "inn"),
+                NpcState("bex", "Bex", currentLocationId = "inn"),
+                NpcState("elsewhere", "Cato", currentLocationId = "road"),
+            ),
+        )
+        val interaction = FusionSocialInteraction(
+            campaignId = "npc-friendship",
+            baseRevision = 6,
+            locationId = "inn",
+            actorIds = listOf("ari", "bex"),
+            description = "Ari shared a useful map with Bex",
+            trustDelta = 7,
+            affinityDelta = 3,
+            relationshipNotes = "Shared map",
+        )
+        val result = FusionSocialInteractionResolver.apply(state, interaction, timestamp = 123L)
+            as FusionCampaignApplyResult.Applied
+        assertEquals(2, result.state.relationships.size)
+        assertEquals(setOf("ari" to "bex", "bex" to "ari"),
+            result.state.relationships.map { it.characterId to it.targetId }.toSet())
+        assertTrue(result.state.relationships.all { it.trust == 7 && it.affinity == 3 })
+        assertTrue(result.state.npcs.first { it.id == "ari" }.memories.last().contains("Bex"))
+        assertTrue(result.state.npcs.first { it.id == "bex" }.memories.last().contains("Ari"))
+        assertEquals("npc_social_interaction", result.state.events.single().type)
+        assertTrue(state.relationships.isEmpty())
+        assertTrue(state.events.isEmpty())
+    }
+
+    @Test
+    fun npcSocialInteractionRejectsSeparatedDeadOrStaleParticipants() {
+        val state = FusionCampaignState(
+            campaignId = "npc-social-validation",
+            revision = 1,
+            locations = listOf(LocationState("inn", "Inn"), LocationState("road", "Road")),
+            npcs = listOf(
+                NpcState("ari", "Ari", currentLocationId = "inn"),
+                NpcState("bex", "Bex", currentLocationId = "road"),
+                NpcState("dead", "Dax", currentLocationId = "inn", status = "dead"),
+            ),
+        )
+        val base = FusionSocialInteraction("npc-social-validation", 1, "inn", listOf("ari", "bex"), "Talked")
+        assertTrue(FusionSocialInteractionResolver.apply(state, base) is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionSocialInteractionResolver.apply(state, base.copy(actorIds = listOf("ari", "dead"))) is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionSocialInteractionResolver.apply(state, base.copy(baseRevision = 0)) is FusionCampaignApplyResult.Rejected)
+        assertTrue(state.relationships.isEmpty())
+        assertTrue(state.events.isEmpty())
+    }
+
 }
