@@ -33,7 +33,8 @@ import com.druk.lmplayground.data.FusionNpcActionProposalBuilder
 fun FusionNpcActionsDialog(
     state: FusionCampaignState,
     onDismiss: () -> Unit,
-    onApprove: (FusionNpcActionProposal) -> Unit,\n    onComplete: (String) -> Unit,
+    onApprove: (FusionNpcActionProposal) -> Unit,
+    onComplete: (String) -> Unit,
 ) {
     var ignoredIds by remember(state.campaignId, state.revision) { mutableStateOf(emptySet<String>()) }
     val proposals = FusionNpcActionProposalBuilder.build(state).filterNot { it.proposalId in ignoredIds }
