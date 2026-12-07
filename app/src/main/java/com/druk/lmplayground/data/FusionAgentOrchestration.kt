@@ -81,7 +81,7 @@ object FusionAgentPlanner {
         val planned = tasks.map { task ->
             val eligible = agents.filter { agent ->
                 agent.isAvailable && task.role in agent.supportedRoles &&
-                    (allowRemote || !task.allowRemote || agent.isLocal) &&
+                    (allowRemote || agent.isLocal) &&
                     (task.estimatedContextTokens == 0 || agent.maxContextTokens == 0 ||
                         agent.maxContextTokens >= task.estimatedContextTokens)
             }.sortedWith(
