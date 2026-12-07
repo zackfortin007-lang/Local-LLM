@@ -73,6 +73,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
+import com.druk.lmplayground.data.ConversationMode
 import com.druk.lmplayground.data.FusionCampaignState
 import com.druk.lmplayground.data.FusionNpcActionResolver
 import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
@@ -257,6 +258,7 @@ class ConversationFragment : Fragment() {
             var showFusionEditor by remember { mutableStateOf(false) }
             var showFusionNpcActions by remember { mutableStateOf(false) }
             val fusionCampaign by viewModel.fusionCampaignState.observeAsState()
+            val conversationMode by viewModel.conversationMode.observeAsState(ConversationMode.GENERAL)
             // Image add-on of the loaded model that is not downloaded yet (null = nothing
             // to offer), whether it is being fetched now, and the prompt asking for it.
             val visionAddOn by viewModel.visionAddOn.observeAsState()
@@ -803,6 +805,13 @@ class ConversationFragment : Fragment() {
                             modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 12.dp),
                             horizontalAlignment = Alignment.End,
                         ) {
+                            TextButton(onClick = {
+                                viewModel.setConversationMode(
+                                    if (conversationMode == ConversationMode.FUSION) ConversationMode.GENERAL else ConversationMode.FUSION
+                                )
+                            }) {
+                                Text(if (conversationMode == ConversationMode.FUSION) "Mode FUSION ✓" else "Mode général")
+                            }
                             TextButton(onClick = { showFusionEditor = true }) {
                                 Text(if (fusionCampaign == null) "＋ FUSION" else "FUSION • " + (fusionCampaign?.npcs?.size ?: 0) + " PNJ")
                             }
