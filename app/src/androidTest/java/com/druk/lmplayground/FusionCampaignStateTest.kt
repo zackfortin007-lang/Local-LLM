@@ -5,6 +5,9 @@ import com.druk.lmplayground.data.FactionState
 import com.druk.lmplayground.data.FusionCampaignCodec
 import com.druk.lmplayground.data.FusionCampaignContextBuilder
 import com.druk.lmplayground.data.FusionCampaignState
+import com.druk.lmplayground.data.FusionCampaignReducer
+import com.druk.lmplayground.data.FusionCampaignApplyResult
+import com.druk.lmplayground.data.FusionCampaignChange
 import com.druk.lmplayground.data.InventoryEntry
 import com.druk.lmplayground.data.NpcState
 import com.druk.lmplayground.data.PlayerState
@@ -69,6 +72,37 @@ class FusionCampaignStateTest {
             FusionCampaignCodec.encode(FusionCampaignState(npcs = listOf(npc)))
         )
         assertEquals(listOf("The gate is locked"), restored.npcs.single().knownFacts)
+    }
+
+    @Test
+    fun reducerAppliesInventoryAndRecordsNewRevision() {
+        val initial = FusionCampaignState(campaignId = "reduce", revision = 7)
+        val result = FusionCampaignReducer.apply(initial, 7, listOf(
+            FusionCampaignChange.AddInventory(InventoryEntry("potion", "Potion", 2)),
+            FusionCampaignChange.RemoveInventory("potion", 1),
+            FusionCampaignChange.RecordEvent(WorldEvent("event-1", 456L, "loot", "Found a potion")),
+        ))
+        assertTrue(result is FusionCampaignApplyResult.Applied)
+        val updated = (result as FusionCampaignApplyResult.Applied).state
+        assertEquals(8L, updated.revision)
+        assertEquals(1, updated.inventory.single().quantity)
+        assertEquals("Found a potion", updated.events.single().summary)
+    }
+
+    @Test
+    fun reducerRejectsStaleProposalsAndImpossibleInventoryChanges() {
+        val initial = FusionCampaignState(campaignId = "reduce", revision = 3)
+        val stale = FusionCampaignReducer.apply(initial, 2, listOf(
+            FusionCampaignChange.SetWorldTime("Midnight")
+        ))
+        assertTrue(stale is FusionCampaignApplyResult.Rejected)
+
+        val impossible = FusionCampaignReducer.apply(initial, 3, listOf(
+            FusionCampaignChange.RemoveInventory("missing", 1)
+        ))
+        assertTrue(impossible is FusionCampaignApplyResult.Rejected)
+        assertEquals(3L, initial.revision)
+        assertTrue(initial.inventory.isEmpty())
     }
 
     @Test
