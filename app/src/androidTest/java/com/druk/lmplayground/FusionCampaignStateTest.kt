@@ -17,6 +17,9 @@ import com.druk.lmplayground.data.FusionNpcTravelPlanner
 import com.druk.lmplayground.data.FusionSocialInteraction
 import com.druk.lmplayground.data.FusionSocialInteractionResolver
 import com.druk.lmplayground.data.RelationshipState
+import com.druk.lmplayground.data.FusionRelationshipViewBuilder
+import com.druk.lmplayground.data.FusionTrustLevel
+import com.druk.lmplayground.data.FusionAffinityLevel
 import com.druk.lmplayground.data.FusionEncounterResolver
 import com.druk.lmplayground.data.FusionQuestResolver
 import com.druk.lmplayground.data.FusionCampaignApplyResult
@@ -648,6 +651,30 @@ class FusionCampaignStateTest {
         assertTrue(FusionSocialInteractionResolver.apply(state, base.copy(baseRevision = 0)) is FusionCampaignApplyResult.Rejected)
         assertTrue(state.relationships.isEmpty())
         assertTrue(state.events.isEmpty())
+    }
+
+
+    @Test
+    fun relationshipViewDerivesDispositionWithoutMutatingSave() {
+        val state = FusionCampaignState(
+            relationships = listOf(
+                RelationshipState("player", "ari", trust = 75, affinity = -30, notes = "Kept a promise"),
+                RelationshipState("ari", "bex", trust = -70, affinity = 65),
+            ),
+        )
+        val playerView = FusionRelationshipViewBuilder.build(state, "player", "ari")
+        assertEquals(FusionTrustLevel.TRUSTED, playerView.trustLevel)
+        assertEquals(FusionAffinityLevel.DISTANT, playerView.affinityLevel)
+        assertEquals("Kept a promise", playerView.notes)
+
+        val npcView = FusionRelationshipViewBuilder.build(state, "ari", "bex")
+        assertEquals(FusionTrustLevel.HOSTILE, npcView.trustLevel)
+        assertEquals(FusionAffinityLevel.CLOSE, npcView.affinityLevel)
+
+        val unknown = FusionRelationshipViewBuilder.build(state, "bex", "ari")
+        assertEquals(FusionTrustLevel.UNKNOWN, unknown.trustLevel)
+        assertEquals(FusionAffinityLevel.UNKNOWN, unknown.affinityLevel)
+        assertEquals(2, state.relationships.size)
     }
 
 }
