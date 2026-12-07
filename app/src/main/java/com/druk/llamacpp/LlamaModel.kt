@@ -1,5 +1,7 @@
 package com.druk.llamacpp
 
+import com.druk.lmplayground.data.FusionIsolatedSessionProvider
+
 /**
  * AIDL-proxy view of a loaded model. Holds an opaque positive [modelId]
  * issued by the service; the native pointer never leaves the service
@@ -8,7 +10,19 @@ package com.druk.llamacpp
 class LlamaModel internal constructor(
     private val client: InferenceClient,
     internal val modelId: Int,
-) : GenerationModel {
+) : GenerationModel, FusionIsolatedSessionProvider {
+    override val fusionProviderIsRemote: Boolean = false
+
+    override fun createFusionSession(
+        contextSize: Int, temperature: Float, topP: Float, repetitionPenalty: Float,
+        topK: Int, minP: Float, seed: Int, thinkingBudget: Int,
+        systemPrompt: String, kvCacheType: Int,
+    ): GenerationBackend? = createSession(
+        contextSize, temperature, topP, repetitionPenalty, topK, minP, seed,
+        thinkingBudget, systemPrompt, kvCacheType,
+        speculativeEnabled = false, specNDraft = 0,
+    )
+
     override fun getModelSize(): Long = client.withService { it.getModelSize(modelId) }
 
     override fun getModelReport(): String = client.withService { it.getModelReport(modelId) }
