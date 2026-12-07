@@ -15,6 +15,7 @@ enum class FusionNpcActionType {
 
 data class FusionNpcActionProposal(
     val proposalId: String,
+    val campaignId: String,
     val baseRevision: Long,
     val npcId: String,
     val npcName: String,
@@ -36,6 +37,7 @@ object FusionNpcActionProposalBuilder {
             val actionType = actionTypeFor(decision)
             FusionNpcActionProposal(
                 proposalId = "${state.campaignId}:${state.revision}:${decision.npcId}:${actionType.name}",
+                campaignId = state.campaignId,
                 baseRevision = state.revision,
                 npcId = decision.npcId,
                 npcName = decision.npcName,
@@ -60,4 +62,56 @@ object FusionNpcActionProposalBuilder {
             else -> FusionNpcActionType.ADDRESS_NEED
         }
     }
+}
+
+
+/**
+ * Resolves one explicitly approved proposal into an auditable "action started"
+ * event. It deliberately does not invent success, move an NPC, or consume resources.
+ */
+object FusionNpcActionResolver {
+    fun approveAndStart(
+        current: FusionCampaignState,
+        proposal: FusionNpcActionProposal,
+        timestamp: Long = System.currentTimeMillis(),
+    ): FusionCampaignApplyResult {
+        if (proposal.campaignId != current.campaignId) {
+            return FusionCampaignApplyResult.Rejected("Proposal belongs to another campaign")
+        }
+        if (proposal.baseRevision != current.revision) {
+            return FusionCampaignApplyResult.Rejected("Campaign changed since this proposal was created")
+        }
+        if (proposal.proposalId.isBlank() || proposal.npcId.isBlank() || proposal.description.isBlank()) {
+            return FusionCampaignApplyResult.Rejected("Proposal is incomplete")
+        }
+        val npc = current.npcs.firstOrNull { it.id == proposal.npcId }
+            ?: return FusionCampaignApplyResult.Rejected("NPC no longer exists")
+        if (!npc.status.equals("alive", ignoreCase = true)) {
+            return FusionCampaignApplyResult.Rejected("NPC is no longer alive")
+        }
+        if (current.events.any { it.id == proposal.proposalId }) {
+            return FusionCampaignApplyResult.Rejected("Proposal was already resolved")
+        }
+
+        val memory = "Started action: ${proposal.description}"
+        val updatedNpc = npc.copy(memories = (npc.memories + memory).takeLast(MAX_NPC_MEMORIES))
+        val event = WorldEvent(
+            id = proposal.proposalId,
+            timestamp = timestamp,
+            type = "npc_action_started",
+            summary = "${npc.name}: ${proposal.description}",
+            actorIds = listOf(npc.id),
+            locationId = npc.currentLocationId,
+        )
+        return FusionCampaignReducer.apply(
+            current = current,
+            expectedRevision = proposal.baseRevision,
+            changes = listOf(
+                FusionCampaignChange.UpsertNpc(updatedNpc),
+                FusionCampaignChange.RecordEvent(event),
+            ),
+        )
+    }
+
+    private const val MAX_NPC_MEMORIES = 100
 }
