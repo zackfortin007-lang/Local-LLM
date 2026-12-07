@@ -10,6 +10,7 @@ data class FusionNpcRoutineTravelProposal(
     val baseRevision: Long,
     val npcId: String,
     val activity: String,
+    val startMinute: Int,
     val originLocationId: String,
     val destinationLocationId: String,
     val route: List<String>,
@@ -34,6 +35,7 @@ object FusionNpcRoutineTravelResolver {
                 baseRevision = state.revision,
                 npcId = routine.npcId,
                 activity = routine.activity,
+                startMinute = routine.startMinute,
                 originLocationId = origin,
                 destinationLocationId = destination,
                 route = route,
@@ -53,7 +55,7 @@ object FusionNpcRoutineTravelResolver {
             return FusionCampaignApplyResult.Rejected(it.message ?: "Current routine cannot be evaluated")
         }.firstOrNull { it.npcId == proposal.npcId }
             ?: return FusionCampaignApplyResult.Rejected("NPC has no active routine at this time")
-        if (active.activity != proposal.activity || active.startMinute != proposalStartMinute(proposal) ||
+        if (active.activity != proposal.activity || active.startMinute != proposal.startMinute ||
             active.scheduledLocationId != proposal.destinationLocationId) {
             return FusionCampaignApplyResult.Rejected("NPC's active routine no longer matches this proposal")
         }
@@ -70,6 +72,4 @@ object FusionNpcRoutineTravelResolver {
         return FusionTravelResolver.moveNpcOneStep(current, proposal.npcId, proposal.destinationLocationId, timestamp)
     }
 
-    private fun proposalStartMinute(proposal: FusionNpcRoutineTravelProposal): Int =
-        proposal.proposalId.substringAfter(":routine-travel:").substringBefore(":").toIntOrNull() ?: -1
 }
