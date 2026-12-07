@@ -2,6 +2,7 @@ package com.druk.lmplayground.remote
 
 import com.druk.llamacpp.GenerationBackend
 import com.druk.llamacpp.GenerationModel
+import com.druk.lmplayground.data.FusionIsolatedSessionProvider
 
 /**
  * [GenerationModel] for an OpenAI-compatible remote server. No GGUF is
@@ -14,7 +15,19 @@ class RemoteOpenAiModel(
     private val modelId: String,
     private val maxContext: Int = DEFAULT_CONTEXT,
     private val apiKey: String? = null,
-) : GenerationModel {
+) : GenerationModel, FusionIsolatedSessionProvider {
+
+    override val fusionProviderIsRemote: Boolean = true
+
+    override fun createFusionSession(
+        contextSize: Int, temperature: Float, topP: Float, repetitionPenalty: Float,
+        topK: Int, minP: Float, seed: Int, thinkingBudget: Int,
+        systemPrompt: String, kvCacheType: Int,
+    ): GenerationBackend = createSession(
+        contextSize, temperature, topP, repetitionPenalty, topK, minP, seed,
+        thinkingBudget, systemPrompt, kvCacheType,
+    )
+
 
     private val client = RemoteOpenAiClient(baseUrl, apiKey)
 
