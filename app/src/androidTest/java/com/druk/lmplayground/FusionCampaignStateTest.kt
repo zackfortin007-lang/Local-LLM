@@ -14,6 +14,9 @@ import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionTravelResolver
 import com.druk.lmplayground.data.FusionNpcTravelPlanner
+import com.druk.lmplayground.data.FusionSocialInteraction
+import com.druk.lmplayground.data.FusionSocialInteractionResolver
+import com.druk.lmplayground.data.RelationshipState
 import com.druk.lmplayground.data.FusionEncounterResolver
 import com.druk.lmplayground.data.FusionQuestResolver
 import com.druk.lmplayground.data.FusionCampaignApplyResult
@@ -525,4 +528,70 @@ class FusionCampaignStateTest {
             assertTrue(expected.message.orEmpty().contains("Unsupported"))
         }
     }
+
+    @Test
+    fun socialInteractionUpdatesPersistentRelationshipAndNpcMemory() {
+        val state = FusionCampaignState(
+            campaignId = "social",
+            revision = 2,
+            world = WorldState(currentLocationId = "inn"),
+            locations = listOf(LocationState("inn", "Inn")),
+            npcs = listOf(NpcState("ari", "Ari", currentLocationId = "inn")),
+        )
+        val interaction = FusionSocialInteraction(
+            campaignId = "social",
+            baseRevision = 2,
+            locationId = "inn",
+            actorIds = listOf("player", "ari"),
+            description = "Shared a meal and discussed the missing caravan",
+            trustDelta = 8,
+            affinityDelta = 4,
+            relationshipNotes = "Ari appreciated the help",
+        )
+        val result = FusionSocialInteractionResolver.apply(state, interaction, timestamp = 99L)
+            as FusionCampaignApplyResult.Applied
+        assertEquals(RelationshipState("player", "ari", 8, 4, "Ari appreciated the help"), result.state.relationships.single())
+        assertTrue(result.state.npcs.single().memories.last().contains("Shared a meal"))
+        assertEquals("social_interaction", result.state.events.single().type)
+        assertEquals(2L, state.revision)
+        assertTrue(FusionSocialInteractionResolver.apply(result.state, interaction) is FusionCampaignApplyResult.Rejected)
+    }
+
+    @Test
+    fun socialInteractionRejectsStaleAbsentNpcAndUnboundedChanges() {
+        val state = FusionCampaignState(
+            campaignId = "social-check",
+            world = WorldState(currentLocationId = "square"),
+            locations = listOf(LocationState("square", "Square")),
+            npcs = listOf(NpcState("ari", "Ari", currentLocationId = "square")),
+        )
+        val base = FusionSocialInteraction("social-check", 0, "square", listOf("player", "ari"), "Talked")
+        assertTrue(FusionSocialInteractionResolver.apply(state.copy(revision = 1), base) is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionSocialInteractionResolver.apply(state, base.copy(trustDelta = 26)) is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionSocialInteractionResolver.apply(state, base.copy(locationId = "elsewhere")) is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionSocialInteractionResolver.apply(state, base.copy(actorIds = listOf("player", "missing"))) is FusionCampaignApplyResult.Rejected)
+        assertTrue(state.relationships.isEmpty())
+        assertTrue(state.events.isEmpty())
+    }
+
+    @Test
+    fun relationshipReducerValidatesAndUpsertsDirectedPairs() {
+        val state = FusionCampaignState()
+        val first = FusionCampaignReducer.apply(state, 0, listOf(
+            FusionCampaignChange.UpsertRelationship(RelationshipState("player", "ari", trust = 10)),
+        )) as FusionCampaignApplyResult.Applied
+        val second = FusionCampaignReducer.apply(first.state, 1, listOf(
+            FusionCampaignChange.UpsertRelationship(RelationshipState("player", "ari", trust = 20, affinity = -5)),
+        )) as FusionCampaignApplyResult.Applied
+        assertEquals(1, second.state.relationships.size)
+        assertEquals(20, second.state.relationships.single().trust)
+        assertEquals(-5, second.state.relationships.single().affinity)
+        assertTrue(FusionCampaignReducer.apply(second.state, 2, listOf(
+            FusionCampaignChange.UpsertRelationship(RelationshipState("ari", "ari")),
+        )) is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionCampaignReducer.apply(second.state, 2, listOf(
+            FusionCampaignChange.UpsertRelationship(RelationshipState("player", "ari", trust = 101)),
+        )) is FusionCampaignApplyResult.Rejected)
+    }
+
 }
