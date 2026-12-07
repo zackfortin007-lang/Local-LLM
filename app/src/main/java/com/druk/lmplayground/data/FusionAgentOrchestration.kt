@@ -237,11 +237,43 @@ object FusionAgentExecutor {
  * Supply a factory that creates a fresh, isolated session for the selected role.
  * The semaphore is an explicit memory/thermal safety ceiling; default is one invocation.
  */
+/**
+ * Owns one specialist backend for the entire invocation. Implementations that
+ * borrow an active app model must hold their lifecycle lease until close().
+ */
+interface FusionBackendLease : AutoCloseable {
+    val backend: com.druk.llamacpp.GenerationBackend
+}
+
+/**
+ * Session factory contract that makes lease lifetime explicit. A ViewModel
+ * implementation can hold its model-lifecycle mutex until the specialist finishes.
+ */
+fun interface FusionBackendLeaseFactory {
+    suspend fun acquire(agent: FusionAgentDescriptor): FusionBackendLease?
+}
+
 class FusionGenerationBackendRunner(
-    private val backendFactory: suspend (FusionAgentDescriptor) -> com.druk.llamacpp.GenerationBackend?,
+    private val leaseFactory: FusionBackendLeaseFactory,
     maxConcurrentInvocations: Int = 1,
     private val enableThinking: Boolean = true,
 ) : FusionAgentRunner {
+    constructor(
+        backendFactory: suspend (FusionAgentDescriptor) -> com.druk.llamacpp.GenerationBackend?,
+        maxConcurrentInvocations: Int = 1,
+        enableThinking: Boolean = true,
+    ) : this(
+        FusionBackendLeaseFactory { agent ->
+            backendFactory(agent)?.let { backend ->
+                object : FusionBackendLease {
+                    override val backend = backend
+                    override fun close() = backend.destroy()
+                }
+            }
+        },
+        maxConcurrentInvocations,
+        enableThinking,
+    )
     private val permits = kotlinx.coroutines.sync.Semaphore(maxConcurrentInvocations.also {
         require(it in 1..8) { "Concurrent invocation limit must be between 1 and 8" }
     })
@@ -251,8 +283,10 @@ class FusionGenerationBackendRunner(
         task: FusionAgentTask,
         completedOutputs: Map<String, String>,
     ): String = permits.withPermit {
-        val backend = backendFactory(agent) ?: error("Could not create an isolated generation session for " + agent.id)
+        val lease = leaseFactory.acquire(agent)
+            ?: error("Could not acquire an isolated generation session for " + agent.id)
         try {
+            val backend = lease.backend
             val context = completedOutputs.entries.sortedBy { it.key }.joinToString("\n\n") { (id, output) ->
                 "OUTPUT FROM $id:\n$output"
             }
@@ -277,7 +311,7 @@ class FusionGenerationBackendRunner(
             check(status == 0) { "Generation ended with backend status " + status }
             response.get().takeIf { it.isNotBlank() } ?: error("The specialist model returned an empty response")
         } finally {
-            backend.destroy()
+            lease.close()
         }
     }
 }
