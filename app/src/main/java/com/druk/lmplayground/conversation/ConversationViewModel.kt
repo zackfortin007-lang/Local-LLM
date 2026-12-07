@@ -3324,15 +3324,23 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
     fun setConversationMode(mode: ConversationMode) {
         if (_isGenerating.value == true) return
         _conversationMode.value = mode
-        val sessionId = _currentSessionId.value ?: return
-        viewModelScope.launch {
-            val repo = chatRepository ?: return@launch
-            val existing = repo.getSession(sessionId)?.metadata
-            val updated = ConversationMetadata.parse(existing)
-                .putConversationMode(mode)
-                .toJson()
-            repo.updateSessionMetadata(sessionId, updated)
+        fusionCampaignPromptBlock = if (mode == ConversationMode.FUSION) {
+            _fusionCampaignState.value?.let { FusionCampaignContextBuilder.build(it) }.orEmpty()
+        } else {
+            ""
         }
+        val sessionId = _currentSessionId.value
+        if (sessionId != null) {
+            viewModelScope.launch {
+                val repo = chatRepository ?: return@launch
+                val existing = repo.getSession(sessionId)?.metadata
+                val updated = ConversationMetadata.parse(existing)
+                    .putConversationMode(mode)
+                    .toJson()
+                repo.updateSessionMetadata(sessionId, updated)
+            }
+        }
+        applySystemPrompt(_systemPromptId.value, _systemPrompt.value.orEmpty(), forceRefresh = true)
     }
 
     @MainThread
@@ -3343,7 +3351,7 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             return
         }
         _fusionCampaignState.value = state
-        fusionCampaignPromptBlock = state?.let { FusionCampaignContextBuilder.build(it) }.orEmpty()
+        fusionCampaignPromptBlock = if (_conversationMode.value == ConversationMode.FUSION) state?.let { FusionCampaignContextBuilder.build(it) }.orEmpty() else ""
         val sessionId = _currentSessionId.value ?: return
         viewModelScope.launch {
             val repo = chatRepository ?: return@launch
@@ -3379,9 +3387,9 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             _conversationMode.postValue(metadata?.getConversationMode() ?: ConversationMode.GENERAL)
             val campaignState = sessionEntity?.metadata?.let { ConversationMetadata.parse(it).getFusionCampaignState() }
             _fusionCampaignState.postValue(campaignState)
-            fusionCampaignPromptBlock = campaignState?.let {
+            fusionCampaignPromptBlock = if (_conversationMode.value == ConversationMode.FUSION) campaignState?.let {
                 FusionCampaignContextBuilder.build(it)
-            }.orEmpty()
+            }.orEmpty() else ""
             val uiMessages = messages.map { entity ->
                 val (variants, variantIndex) = variantsFromJson(entity.variantsJson)
                 Message(
