@@ -22,7 +22,9 @@ The first target is a reliable text-RPG experience on Android. A universal video
 
 ### Phase 1 — RPG campaign foundation
 - Add an RPG campaign type without changing ordinary chat sessions.
-- Define versioned campaign state: setting, rules, player character, NPCs, factions, locations, quests, inventory, relationships, event log, and current time.
+- [x] Define versioned campaign state: setting, rules, player character, NPCs, factions, locations, quests, inventory, relationships, event log, and current time.
+- [x] Add per-NPC known-fact storage so character knowledge can be separated from global world facts.
+- [x] Add a bounded, read-only campaign context projection prioritizing world, player, active quests, NPCs, recent events, and inventory.
 - Add campaign export/import with schema version and validation.
 - Add a campaign-specific system prompt and turn format.
 - Add a compact state summary to model context while respecting the selected model's context window.
@@ -87,5 +89,6 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [x] Add campaign metadata accessors without changing the Room schema or disturbing existing web-link metadata.
 - [x] Add Android tests for state round-tripping, validation, schema rejection, and metadata isolation.
 - [ ] Connect campaign creation/loading to the app UI and the actual generation prompt.
-- [ ] Add state-diff validation and a context-budget-aware campaign prompt.
+- [ ] Inject the active campaign context into every supported generation backend and session-recreation path.
+- [ ] Add structured model-proposed state changes, conflict checks, and explicit apply/reject handling.
 - [ ] Run CI build and Android tests; no APK is ready until these pass.
