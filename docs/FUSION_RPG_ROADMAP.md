@@ -14,7 +14,9 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - [x] Run independent tasks concurrently, then pass their completed outputs to dependent tasks.
 - [x] Capture per-task success/failure and skip downstream work when a prerequisite fails.
 - [x] Keep provider invocation behind an injected runner interface; no model is silently loaded and no remote provider is enabled implicitly.
-- [ ] Implement concrete adapters for the existing local llama.cpp / LiteRT session and explicitly configured OpenAI-compatible remote servers.
+- [x] Add a GenerationBackend adapter that creates an isolated session through an injected provider factory, streams the specialist response, and always destroys the session.
+- [ ] Wire the adapter to the app's real local llama.cpp / LiteRT model lifecycle and explicitly configured OpenAI-compatible remote server configurations.
+- [x] Add a conservative invocation semaphore (default one concurrent model call; configurable 1–8).
 - [ ] Add user controls for model-to-role assignments, context limits, and phone resource-aware concurrency.
 - [ ] Connect agent execution only to explicit FUSION/RPG and game-development actions, never ordinary chat.
 
@@ -153,3 +155,9 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [x] Add explicit player-confirmed action completion: resolve the matching need, append NPC memory and a completion event, reject duplicate completions, and never claim an outcome before player confirmation.
 - [ ] Add UI tests for campaign creation, editing, detaching, and session isolation.
 - [ ] Run CI build and Android tests; no APK is ready until these pass.
+
+
+## Conversation-mode correctness
+
+- [x] Restore the selected mode into a local value before rebuilding the FUSION prompt, avoiding LiveData.postValue timing races when switching between chats.
+- [ ] Add an automated regression test for switching between GENERAL and FUSION sessions and confirming no campaign prompt leaks into GENERAL.
