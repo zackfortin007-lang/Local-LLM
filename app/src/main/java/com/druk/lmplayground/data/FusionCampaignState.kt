@@ -154,10 +154,12 @@ data class LocationState(val id: String, val name: String, val description: Stri
     val discovered: Boolean = false, val tags: List<String> = emptyList(),
     val connectedLocationIds: List<String> = emptyList()) {
     internal fun toJson() = JSONObject().put("id", id).put("name", name).put("description", description)
-        .put("discovered", discovered).put("tags", JSONArray(tags))\n        .put("connectedLocationIds", JSONArray(connectedLocationIds))
+        .put("discovered", discovered).put("tags", JSONArray(tags))
+        .put("connectedLocationIds", JSONArray(connectedLocationIds))
     companion object {
         internal fun fromJson(j: JSONObject) = LocationState(j.required("id"), j.required("name"),
-            j.optString("description"), j.optBoolean("discovered"), j.stringList("tags"),\n            j.stringList("connectedLocationIds"))
+            j.optString("description"), j.optBoolean("discovered"), j.stringList("tags"),
+            j.stringList("connectedLocationIds"))
     }
 }
 
