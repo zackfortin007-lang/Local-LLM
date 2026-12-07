@@ -54,7 +54,7 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - [x] Derive readable trust and affinity dispositions without changing canonical relationship values.
 - [ ] Expand action outcomes to autonomous NPC scheduling, obstacles, travel time, resource costs, encounter dialogue/consequences, and richer quest triggers; travel remains explicitly approved one-edge movement and encounters are recorded, not narrated or simulated.
 - [x] Add a deterministic, explicitly triggered NPC needs tick with bounded elapsed time, per-need deltas, 0–100 normalization, and no background-work claim.
-- Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
+- [x] Add an atomic, explicitly invoked world tick that advances campaign time, updates configured needs for living NPCs, and records one auditable event; no background simulation is implied.
 - Track causal links between events, quests, factions, and character relationships.
 - Add a player-visible save/state screen, timeline, NPC dossiers, and manual correction tools.
 - Add tests for campaign isolation, knowledge boundaries, deterministic rule resolution, save recovery, and long-session context compaction.
