@@ -7,6 +7,8 @@ import com.druk.lmplayground.data.FusionCampaignContextBuilder
 import com.druk.lmplayground.data.FusionCampaignState
 import com.druk.lmplayground.data.FusionNpcSimulation
 import com.druk.lmplayground.data.FusionNpcDecisionEngine
+import com.druk.lmplayground.data.FusionNpcActionProposalBuilder
+import com.druk.lmplayground.data.FusionNpcActionType
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
@@ -191,6 +193,50 @@ class FusionCampaignStateTest {
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("threshold"))
         }
+    }
+
+    @Test
+    fun npcActionProposalsAreTypedReviewableAndDoNotMutateCampaign() {
+        val state = FusionCampaignState(
+            campaignId = "proposal-campaign",
+            revision = 12,
+            npcs = listOf(
+                NpcState("hungry", "Ari", needs = mapOf("hunger" to 90)),
+                NpcState("goal", "Bram", goals = listOf("Repair the cart")),
+            ),
+        )
+
+        val proposals = FusionNpcActionProposalBuilder.build(state)
+
+        assertEquals(2, proposals.size)
+        assertEquals(FusionNpcActionType.SEEK_FOOD, proposals[0].actionType)
+        assertEquals(FusionNpcActionType.PURSUE_GOAL, proposals[1].actionType)
+        assertEquals(12L, proposals[0].baseRevision)
+        assertEquals("proposal-campaign:12:hungry:SEEK_FOOD", proposals[0].proposalId)
+        assertEquals("Find food", proposals[0].description)
+        assertEquals(12L, state.revision)
+        assertTrue(state.events.isEmpty())
+        assertEquals(proposals, FusionNpcActionProposalBuilder.build(state))
+    }
+
+    @Test
+    fun npcActionProposalsPreservePerNpcKnowledgeAndRevisionForStaleCheck() {
+        val state = FusionCampaignState(
+            revision = 4,
+            npcs = listOf(
+                NpcState("one", "One", needs = mapOf("thirst" to 80),
+                    knownFacts = listOf("I saw the river")),
+                NpcState("two", "Two", goals = listOf("Find shelter"),
+                    knownFacts = listOf("The cave is nearby")),
+            ),
+        )
+
+        val proposals = FusionNpcActionProposalBuilder.build(state)
+
+        assertEquals(listOf("I saw the river"), proposals[0].privateKnownFacts)
+        assertEquals(listOf("The cave is nearby"), proposals[1].privateKnownFacts)
+        assertEquals(4L, proposals[0].baseRevision)
+        assertTrue(proposals[0].privateKnownFacts.none { it == "The cave is nearby" })
     }
 
     @Test
