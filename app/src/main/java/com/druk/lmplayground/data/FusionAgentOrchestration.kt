@@ -1,5 +1,9 @@
 package com.druk.lmplayground.data
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+
 /**
  * Model-agnostic planning layer for FUSION's specialist agents.
  * Plans work only: it does not call providers or pretend models have run.
@@ -170,7 +174,7 @@ object FusionAgentExecutor {
         plan: FusionAgentPlan,
         agents: List<FusionAgentDescriptor>,
         runner: FusionAgentRunner,
-    ): FusionAgentExecutionResult = kotlinx.coroutines.coroutineScope {
+    ): FusionAgentExecutionResult = coroutineScope {
         val errors = plan.validate()
         require(errors.isEmpty()) { errors.joinToString("; ") }
         val agentById = agents.associateBy { it.id }
@@ -197,7 +201,7 @@ object FusionAgentExecutor {
             runnable.chunked(plan.maxParallelTasks).forEach { batch ->
                 val snapshot = outputs.toMap()
                 val batchResults = batch.map { planned ->
-                    kotlinx.coroutines.async {
+                    async {
                         val id = planned.selectedAgentId
                         val agent = id?.let(agentById::get)
                         if (agent == null) {
