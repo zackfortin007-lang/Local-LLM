@@ -3395,6 +3395,94 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
         )
     }
 
+    private val _fusionWorkflowResult = MutableLiveData<String?>(null)
+    val fusionWorkflowResult: LiveData<String?> = _fusionWorkflowResult
+
+    @MainThread
+    fun consumeFusionWorkflowResult() { _fusionWorkflowResult.value = null }
+
+    /**
+     * Run a small, sequential FUSION workflow using one isolated session at a
+     * time. The request is attached to every specialist task so no task is
+     * accidentally run without the user's goal. This does not write to chat
+     * history or mutate the canonical campaign snapshot.
+     */
+    @MainThread
+    fun runFusionWorkflow(
+        workKind: com.druk.lmplayground.data.FusionWorkKind,
+        userRequest: String,
+        allowRemote: Boolean = false,
+    ) {
+        if (_conversationMode.value != ConversationMode.FUSION) {
+            _userError.value = "Active le mode FUSION dans cette conversation pour lancer les spécialistes."
+            return
+        }
+        val request = userRequest.trim()
+        if (request.isBlank()) {
+            _userError.value = "Décris ce que tu veux que FUSION réalise."
+            return
+        }
+        if (_isGenerating.value == true || generatingJob?.isActive == true || benchmarkJob?.isActive == true) {
+            _userError.value = "Termine d'abord la génération ou le benchmark en cours."
+            return
+        }
+        val provider = llamaModel as? com.druk.lmplayground.data.FusionIsolatedSessionProvider
+        if (_isModelReady.value != true || provider == null) {
+            _userError.value = "Le modèle actif ne prend pas en charge les sessions FUSION isolées."
+            return
+        }
+        if (provider.fusionProviderIsRemote && !allowRemote) {
+            _userError.value = "L'accès au modèle distant doit être autorisé explicitement."
+            return
+        }
+        val runner = createFusionAgentRunner(allowRemote) ?: return
+        val agent = com.druk.lmplayground.data.FusionAgentDescriptor(
+            id = "active-model",
+            displayName = _loadedModel.value?.displayName ?: "Modèle actif",
+            supportedRoles = com.druk.lmplayground.data.FusionAgentRole.values().toSet(),
+            capabilities = com.druk.lmplayground.data.FusionAgentCapability.values().toSet(),
+            isLocal = !provider.fusionProviderIsRemote,
+            isAvailable = true,
+            maxContextTokens = 8192,
+        )
+        val plan = com.druk.lmplayground.data.FusionAgentPlanner.plan(
+            workKind = workKind,
+            agents = listOf(agent),
+            allowRemote = allowRemote,
+            maxParallelTasks = 1,
+            estimatedContextTokens = 0,
+        ).copy(tasks = com.druk.lmplayground.data.FusionAgentPlanner.plan(
+            workKind = workKind, agents = listOf(agent), allowRemote = allowRemote,
+            maxParallelTasks = 1, estimatedContextTokens = 0,
+        ).tasks.map { item ->
+            item.copy(task = item.task.copy(
+                instruction = item.task.instruction + "\n\nUSER'S ACTUAL REQUEST:\n" + request
+            ))
+        })
+        _fusionWorkflowResult.value = null
+        viewModelScope.launch {
+            try {
+                val result = com.druk.lmplayground.data.FusionAgentExecutor.execute(plan, listOf(agent), runner)
+                val report = buildString {
+                    append(if (result.isSuccessful) "FUSION — terminé" else "FUSION — résultat partiel")
+                    result.taskResults.forEach { item ->
+                        append("\n\n## ")
+                        append(item.taskId)
+                        append(" — ")
+                        append(item.status.name)
+                        append("\n")
+                        append(item.output ?: item.error ?: "Aucun résultat.")
+                    }
+                }
+                _fusionWorkflowResult.postValue(report)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _fusionWorkflowResult.postValue("FUSION — échec\n" + (failure.message ?: failure::class.java.simpleName))
+            }
+        }
+    }
+
     /** Switch only this chat between ordinary assistant use and the optional FUSION workspace. */
     @MainThread
     fun setConversationMode(mode: ConversationMode) {
