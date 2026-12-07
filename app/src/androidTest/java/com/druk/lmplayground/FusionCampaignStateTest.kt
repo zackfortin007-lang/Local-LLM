@@ -28,6 +28,8 @@ import com.druk.lmplayground.data.FusionCampaignChange
 import com.druk.lmplayground.data.InventoryEntry
 import com.druk.lmplayground.data.LocationState
 import com.druk.lmplayground.data.NpcState
+import com.druk.lmplayground.data.NpcRoutineEntry
+import com.druk.lmplayground.data.FusionNpcRoutinePlanner
 import com.druk.lmplayground.data.PlayerState
 import com.druk.lmplayground.data.QuestState
 import com.druk.lmplayground.data.WorldEvent
@@ -715,6 +717,50 @@ class FusionCampaignStateTest {
         assertTrue(FusionWorldTickResolver.advance(state, 1, "09:00", mapOf("" to 1)) is FusionCampaignApplyResult.Rejected)
         assertEquals(2, state.revision)
         assertTrue(state.events.isEmpty())
+    }
+
+
+    @Test
+    fun npcRoutinePlannerSelectsCurrentActivityIncludingAcrossMidnight() {
+        val state = FusionCampaignState(
+            campaignId = "daily-routine",
+            revision = 3,
+            world = com.druk.lmplayground.data.WorldState(currentTime = "23:30"),
+            locations = listOf(LocationState("home", "Home"), LocationState("inn", "Inn")),
+            npcs = listOf(
+                NpcState(
+                    "ari", "Ari", currentLocationId = "home",
+                    dailyRoutine = listOf(
+                        NpcRoutineEntry(8 * 60, 60, "Open the shop", "inn"),
+                        NpcRoutineEntry(23 * 60, 120, "Sleep", "home"),
+                    ),
+                ),
+                NpcState("dead", "Dax", status = "dead",
+                    dailyRoutine = listOf(NpcRoutineEntry(23 * 60, 120, "Sleep"))),
+            ),
+        )
+        val active = FusionNpcRoutinePlanner.activeAt(state)
+        assertEquals(1, active.size)
+        assertEquals("ari", active.single().npcId)
+        assertEquals("Sleep", active.single().activity)
+        assertEquals("home", active.single().scheduledLocationId)
+        assertEquals(3, active.single().baseRevision)
+        assertTrue(state.events.isEmpty())
+    }
+
+    @Test
+    fun npcRoutineDataRoundTripsAndRejectsInvalidSchedule() {
+        val state = FusionCampaignState(
+            campaignId = "routine-codec",
+            locations = listOf(LocationState("home", "Home")),
+            npcs = listOf(NpcState("ari", "Ari",
+                dailyRoutine = listOf(NpcRoutineEntry(420, 90, "Prepare breakfast", "home")))),
+        )
+        val decoded = FusionCampaignCodec.decode(FusionCampaignCodec.encode(state))
+        assertEquals(state.npcs.single().dailyRoutine, decoded.npcs.single().dailyRoutine)
+        val invalid = state.copy(npcs = listOf(NpcState("ari", "Ari",
+            dailyRoutine = listOf(NpcRoutineEntry(1440, 0, " " , "missing")))))
+        assertTrue(invalid.validate().isNotEmpty())
     }
 
 }
