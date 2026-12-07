@@ -98,7 +98,7 @@ object FusionNpcActionResolver {
         val event = WorldEvent(
             id = proposal.proposalId,
             timestamp = timestamp,
-            type = "npc_action_started",
+            type = "npc_action_started:${proposal.actionType.name}",
             summary = "${npc.name}: ${proposal.description}",
             actorIds = listOf(npc.id),
             locationId = npc.currentLocationId,
@@ -114,4 +114,37 @@ object FusionNpcActionResolver {
     }
 
     private const val MAX_NPC_MEMORIES = 100
+}
+
+object FusionNpcActionCompletionResolver {
+    fun complete(current: FusionCampaignState, startedEventId: String, timestamp: Long = System.currentTimeMillis()): FusionCampaignApplyResult {
+        val started = current.events.firstOrNull { it.id == startedEventId }
+            ?: return FusionCampaignApplyResult.Rejected("Started action was not found")
+        if (!started.type.startsWith("npc_action_started:")) return FusionCampaignApplyResult.Rejected("Event is not a supported started NPC action")
+        val actionType = runCatching { FusionNpcActionType.valueOf(started.type.substringAfter("npc_action_started:")) }.getOrNull()
+            ?: return FusionCampaignApplyResult.Rejected("Unknown NPC action type")
+        if (current.events.any { it.id == "$" + "startedEventId:completed" }) return FusionCampaignApplyResult.Rejected("Action was already completed")
+        val npcId = started.actorIds.singleOrNull() ?: return FusionCampaignApplyResult.Rejected("Started action has no unique NPC actor")
+        val npc = current.npcs.firstOrNull { it.id == npcId } ?: return FusionCampaignApplyResult.Rejected("NPC no longer exists")
+        if (!npc.status.equals("alive", ignoreCase = true)) return FusionCampaignApplyResult.Rejected("NPC is no longer alive")
+        val keys = when (actionType) {
+            FusionNpcActionType.SEEK_FOOD -> setOf("hunger", "food", "faim")
+            FusionNpcActionType.SEEK_WATER -> setOf("thirst", "water", "soif")
+            FusionNpcActionType.REST -> setOf("fatigue", "tiredness", "sleep", "fatigue/sommeil")
+            FusionNpcActionType.SEEK_SAFETY -> setOf("stress", "fear", "peur")
+            FusionNpcActionType.ADDRESS_NEED -> emptySet()
+            FusionNpcActionType.PURSUE_GOAL -> emptySet()
+        }
+        val updated = npc.copy(
+            needs = npc.needs.mapValues { (key, value) -> if (key.lowercase() in keys) 0 else value },
+            memories = (npc.memories + "Completed action: " + started.summary.substringAfter(": ")).takeLast(100),
+        )
+        val event = WorldEvent(
+            id = "$" + "startedEventId:completed", timestamp = timestamp, type = "npc_action_completed",
+            summary = started.summary, actorIds = listOf(npc.id), locationId = npc.currentLocationId,
+        )
+        return FusionCampaignReducer.apply(current, current.revision, listOf(
+            FusionCampaignChange.UpsertNpc(updated), FusionCampaignChange.RecordEvent(event),
+        ))
+    }
 }
