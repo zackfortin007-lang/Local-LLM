@@ -15,6 +15,7 @@ import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
 import com.druk.lmplayground.data.InventoryEntry
+import com.druk.lmplayground.data.LocationState
 import com.druk.lmplayground.data.NpcState
 import com.druk.lmplayground.data.PlayerState
 import com.druk.lmplayground.data.QuestState
@@ -307,6 +308,53 @@ class FusionCampaignStateTest {
 
         val deadState = state.copy(npcs = listOf(state.npcs.single().copy(status = "dead")))
         assertTrue(FusionNpcActionResolver.approveAndStart(deadState, proposal) is FusionCampaignApplyResult.Rejected)
+    }
+
+
+    @Test
+    fun locationTransitionsMovePlayerAndNpcOnlyToExistingLocations() {
+        val state = FusionCampaignState(
+            campaignId = "travel",
+            revision = 3,
+            world = WorldState(currentLocationId = "square"),
+            locations = listOf(
+                LocationState("square", "Town square", discovered = true),
+                LocationState("inn", "Inn", discovered = false),
+            ),
+            npcs = listOf(NpcState("npc", "Ari", currentLocationId = "square")),
+        )
+
+        val moved = FusionCampaignReducer.apply(state, 3, listOf(
+            FusionCampaignChange.MovePlayerToLocation("inn"),
+            FusionCampaignChange.MoveNpcToLocation("npc", "inn"),
+            FusionCampaignChange.DiscoverLocation("inn"),
+            FusionCampaignChange.RecordEvent(WorldEvent("travel-event", 50L, "travel", "Ari and player arrive at the inn")),
+        )) as FusionCampaignApplyResult.Applied
+
+        assertEquals("inn", moved.state.world.currentLocationId)
+        assertEquals("inn", moved.state.npcs.single().currentLocationId)
+        assertTrue(moved.state.locations.single { it.id == "inn" }.discovered)
+        assertEquals(4L, moved.state.revision)
+        assertEquals("travel-event", moved.state.events.single().id)
+
+        val invalid = FusionCampaignReducer.apply(moved.state, 4, listOf(
+            FusionCampaignChange.MoveNpcToLocation("npc", "missing"),
+        ))
+        assertTrue(invalid is FusionCampaignApplyResult.Rejected)
+        assertEquals("inn", moved.state.npcs.single().currentLocationId)
+    }
+
+    @Test
+    fun deadNpcCannotBeMovedByLocationTransition() {
+        val state = FusionCampaignState(
+            locations = listOf(LocationState("home", "Home")),
+            npcs = listOf(NpcState("dead", "Bram", status = "dead")),
+        )
+        val result = FusionCampaignReducer.apply(state, state.revision, listOf(
+            FusionCampaignChange.MoveNpcToLocation("dead", "home"),
+        ))
+        assertTrue(result is FusionCampaignApplyResult.Rejected)
+        assertEquals(null, state.npcs.single().currentLocationId)
     }
 
     @Test
