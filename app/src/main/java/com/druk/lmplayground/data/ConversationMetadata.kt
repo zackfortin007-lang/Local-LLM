@@ -42,11 +42,22 @@ class ConversationMetadata private constructor(private val obj: JSONObject) {
         return this
     }
 
+    /** Read the campaign snapshot without disturbing metadata owned by other features. */
+    fun getFusionCampaignState(): FusionCampaignState? {
+        val payload = getString(KEY_FUSION_CAMPAIGN) ?: return null
+        return try { FusionCampaignCodec.decode(payload) } catch (_: Exception) { null }
+    }
+
+    /** Store the canonical campaign snapshot under its own namespaced metadata key. */
+    fun putFusionCampaignState(state: FusionCampaignState?): ConversationMetadata =
+        putString(KEY_FUSION_CAMPAIGN, state?.let(FusionCampaignCodec::encode))
+
     fun toJson(): String = obj.toString()
 
     companion object {
         /** Key for the web_search reference -> URL map. */
         const val KEY_WEB_LINKS = "webLinks"
+        const val KEY_FUSION_CAMPAIGN = "fusionCampaignV1"
 
         fun parse(json: String?): ConversationMetadata {
             if (json.isNullOrBlank()) return ConversationMetadata(JSONObject())
