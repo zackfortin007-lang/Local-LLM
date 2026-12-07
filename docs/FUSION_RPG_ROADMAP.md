@@ -45,7 +45,10 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - [x] Add validated player/NPC location transitions and explicit location discovery; movement rejects unknown destinations and dead NPCs.
 - [x] Store directed connections between locations and validate that every edge points to a distinct existing location.
 - [x] Add deterministic shortest-route search and one-edge-at-a-time player/NPC travel; each arrival is persisted as an event and NPC travel is added to that NPC's memories.
-- [ ] Expand action outcomes to deterministic pathfinding, encounters, resource use, and quest consequences; travel currently advances one edge per explicit call; autonomous NPC scheduling, obstacles, travel time, encounters, and costs remain future work.
+- [x] Add an explicit quest objective transition to the typed reducer, rejecting inactive quests, unknown objectives, and duplicate completion.
+- [x] Add deterministic encounter detection for co-located living NPCs and the player; recording an encounter is explicit, revision-checked, and adds an event plus participant NPC memories.
+- [x] Add player-confirmed quest objective completion with exact-objective validation, event history, and automatic quest completion only after all objectives are marked complete.
+- [ ] Expand action outcomes to autonomous NPC scheduling, obstacles, travel time, resource costs, encounter dialogue/consequences, and richer quest triggers; current travel advances one edge per explicit call and encounters are recorded, not narrated or simulated.
 - [x] Add a deterministic, explicitly triggered NPC needs tick with bounded elapsed time, per-need deltas, 0–100 normalization, and no background-work claim.
 - Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
 - Track causal links between events, quests, factions, and character relationships.
