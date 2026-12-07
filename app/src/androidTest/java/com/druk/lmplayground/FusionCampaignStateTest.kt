@@ -13,6 +13,7 @@ import com.druk.lmplayground.data.FusionNpcActionResolver
 import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionTravelResolver
+import com.druk.lmplayground.data.FusionNpcTravelPlanner
 import com.druk.lmplayground.data.FusionEncounterResolver
 import com.druk.lmplayground.data.FusionQuestResolver
 import com.druk.lmplayground.data.FusionCampaignApplyResult
