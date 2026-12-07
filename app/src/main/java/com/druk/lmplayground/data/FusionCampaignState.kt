@@ -40,6 +40,9 @@ data class FusionCampaignState(
         if (factions.map { it.id }.distinct().size != factions.size) add("Faction IDs must be unique")
         if (inventory.any { it.itemId.isBlank() || it.name.isBlank() }) add("Every inventory item needs an ID and name")
         if (inventory.any { it.quantity < 0 }) add("Inventory quantity cannot be negative")
+        if (inventory.map { it.itemId }.distinct().size != inventory.size) add("Inventory item IDs must be unique")
+        if (relationships.any { it.characterId.isBlank() || it.targetId.isBlank() }) add("Relationships need character and target IDs")
+        if (events.map { it.id }.distinct().size != events.size) add("World event IDs must be unique")
         if (npcs.size > MAX_COLLECTION_SIZE || quests.size > MAX_COLLECTION_SIZE ||
             locations.size > MAX_COLLECTION_SIZE || factions.size > MAX_COLLECTION_SIZE ||
             inventory.size > MAX_COLLECTION_SIZE || relationships.size > MAX_COLLECTION_SIZE
@@ -121,13 +124,13 @@ data class NpcState(
     internal fun toJson() = JSONObject().put("id", id).put("name", name).put("identity", identity)
         .put("appearance", appearance).put("personality", personality).put("background", background)
         .put("skills", intMap(skills)).put("needs", intMap(needs)).put("goals", JSONArray(goals))
-        .put("memories", JSONArray(memories)).put("relationshipToPlayer", relationshipToPlayer)
+        .put("knownFacts", JSONArray(knownFacts)).put("memories", JSONArray(memories)).put("relationshipToPlayer", relationshipToPlayer)
         .put("currentLocationId", currentLocationId).put("status", status)
     companion object {
         internal fun fromJson(j: JSONObject) = NpcState(j.required("id"), j.required("name"),
             j.optString("identity"), j.optString("appearance"), j.optString("personality"),
             j.optString("background"), j.intMap("skills"), j.intMap("needs"), j.stringList("goals"),
-            j.stringList("memories"), j.optString("relationshipToPlayer"),
+            j.stringList("knownFacts"), j.stringList("memories"), j.optString("relationshipToPlayer"),
             j.optString("currentLocationId").takeIf { it.isNotBlank() }, j.optString("status", "alive"))
     }
 }
