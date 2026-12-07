@@ -12,6 +12,7 @@ sealed interface FusionCampaignChange {
     data class DiscoverLocation(val locationId: String) : FusionCampaignChange
     data class UpsertNpc(val npc: NpcState) : FusionCampaignChange
     data class UpsertQuest(val quest: QuestState) : FusionCampaignChange
+    data class CompleteQuestObjective(val questId: String, val objective: String) : FusionCampaignChange
     data class SetPlayerResources(val resources: Map<String, Int>) : FusionCampaignChange
     data class AddInventory(val item: InventoryEntry) : FusionCampaignChange
     data class RemoveInventory(val itemId: String, val quantity: Int) : FusionCampaignChange
@@ -73,6 +74,18 @@ object FusionCampaignReducer {
                     is FusionCampaignChange.UpsertQuest -> {
                         require(change.quest.id.isNotBlank() && change.quest.title.isNotBlank()) { "Quest needs an ID and title" }
                         next.copy(quests = next.quests.filterNot { it.id == change.quest.id } + change.quest)
+                    }
+                    is FusionCampaignChange.CompleteQuestObjective -> {
+                        val quest = next.quests.firstOrNull { it.id == change.questId }
+                            ?: throw IllegalArgumentException("Quest not found: ${change.questId}")
+                        require(quest.status.equals("active", ignoreCase = true)) { "Quest is not active" }
+                        val index = quest.objectives.indexOf(change.objective)
+                        require(index >= 0) { "Quest objective not found" }
+                        require(!change.objective.startsWith("[x] ", ignoreCase = true)) { "Quest objective is already complete" }
+                        val objectives = quest.objectives.toMutableList().apply { this[index] = "[x] ${change.objective}" }
+                        val completed = objectives.isNotEmpty() && objectives.all { it.startsWith("[x] ", ignoreCase = true) }
+                        val updatedQuest = quest.copy(objectives = objectives, status = if (completed) "completed" else quest.status)
+                        next.copy(quests = next.quests.map { if (it.id == quest.id) updatedQuest else it })
                     }
                     is FusionCampaignChange.SetPlayerResources -> {
                         require(change.resources.values.all { it >= 0 }) { "Player resources cannot be negative" }
