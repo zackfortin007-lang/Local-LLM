@@ -82,18 +82,23 @@ object FusionEncounterResolver {
         if (current.events.any { it.id == eventId }) {
             return FusionCampaignApplyResult.Rejected("Encounter was already recorded")
         }
-        val changes = npcs.map { npc ->
-            val others = proposal.actorNames.filterNot { it == npc.name }
-            FusionCampaignChange.UpsertNpc(
+        val actorNames = proposal.actorIds.map { id ->
+            if (id == "player") current.player.name.ifBlank { "Player" }
+            else current.npcs.first { it.id == id }.name
+        }
+        val changes = mutableListOf<FusionCampaignChange>()
+        npcs.forEach { npc ->
+            val others = actorNames.filterNot { it == npc.name }
+            changes += FusionCampaignChange.UpsertNpc(
                 npc.copy(memories = (npc.memories + "Encountered ${others.joinToString(" and ")} at ${location.name}").takeLast(100)),
             )
-        }.toMutableList<FusionCampaignChange>()
+        }
         changes += FusionCampaignChange.RecordEvent(
             WorldEvent(
                 id = eventId,
                 timestamp = timestamp,
                 type = "encounter_recorded",
-                summary = "${proposal.actorNames.joinToString(" and ")} met at ${location.name}",
+                summary = "${actorNames.joinToString(" and ")} met at ${location.name}",
                 actorIds = proposal.actorIds,
                 locationId = proposal.locationId,
             ),
