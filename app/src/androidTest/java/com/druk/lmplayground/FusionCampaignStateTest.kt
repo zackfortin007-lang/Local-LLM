@@ -29,6 +29,11 @@ import com.druk.lmplayground.data.InventoryEntry
 import com.druk.lmplayground.data.LocationState
 import com.druk.lmplayground.data.NpcState
 import com.druk.lmplayground.data.NpcRoutineEntry
+import com.druk.lmplayground.data.FusionAgentCapability
+import com.druk.lmplayground.data.FusionAgentDescriptor
+import com.druk.lmplayground.data.FusionAgentPlanner
+import com.druk.lmplayground.data.FusionAgentRole
+import com.druk.lmplayground.data.FusionWorkKind
 import com.druk.lmplayground.data.FusionNpcRoutinePlanner
 import com.druk.lmplayground.data.FusionNpcRoutineTravelResolver
 import com.druk.lmplayground.data.PlayerState
@@ -812,6 +817,43 @@ class FusionCampaignStateTest {
         val stale = FusionNpcRoutineTravelResolver.approveOneStep(reachableState.copy(revision = 3), proposal, 8 * 60)
         assertTrue(stale is FusionCampaignApplyResult.Rejected)
         assertEquals("home", reachableState.npcs.single().currentLocationId)
+    }
+
+
+    @Test
+    fun multiAgentRpgPlanAssignsIndependentSpecialistsAndThenNarrator() {
+        val agents = listOf(
+            FusionAgentDescriptor("local-world", "World model", setOf(FusionAgentRole.WORLD_BUILDER), setOf(FusionAgentCapability.REASONING), true, maxContextTokens = 8192),
+            FusionAgentDescriptor("local-npc", "NPC model", setOf(FusionAgentRole.NPC_SIMULATOR), setOf(FusionAgentCapability.STRUCTURED_OUTPUT), true, maxContextTokens = 8192),
+            FusionAgentDescriptor("local-writer", "Writer", setOf(FusionAgentRole.NARRATOR), setOf(FusionAgentCapability.CREATIVE_WRITING, FusionAgentCapability.LONG_CONTEXT), true, maxContextTokens = 8192),
+            FusionAgentDescriptor("local-review", "Reviewer", setOf(FusionAgentRole.REVIEWER), setOf(FusionAgentCapability.REASONING), true, maxContextTokens = 8192),
+        )
+        val plan = FusionAgentPlanner.plan(FusionWorkKind.TEXT_RPG_TURN, agents, estimatedContextTokens = 4096)
+        assertTrue(plan.validate().isEmpty())
+        val world = plan.tasks.single { it.task.id == "world_facts" }
+        val npc = plan.tasks.single { it.task.id == "npc_intentions" }
+        val scene = plan.tasks.single { it.task.id == "scene" }
+        assertTrue(world.canRunInParallel)
+        assertTrue(npc.canRunInParallel)
+        assertEquals(listOf("world_facts", "npc_intentions"), scene.task.dependsOn)
+        assertEquals("local-writer", scene.selectedAgentId)
+        assertEquals("local-review", plan.tasks.single { it.task.id == "continuity_review" }.selectedAgentId)
+        assertTrue(plan.warnings.isEmpty())
+    }
+
+    @Test
+    fun multiAgentPlannerPrefersLocalAndDoesNotSelectRemoteUnlessAllowed() {
+        val agents = listOf(
+            FusionAgentDescriptor("remote", "Remote", setOf(FusionAgentRole.CODE_GENERATOR), setOf(FusionAgentCapability.CODE_GENERATION), false),
+            FusionAgentDescriptor("local", "Local", setOf(FusionAgentRole.CODE_GENERATOR), setOf(FusionAgentCapability.CODE_GENERATION), true),
+        )
+        val localPlan = FusionAgentPlanner.plan(FusionWorkKind.GAME_CODE_GENERATION, agents)
+        assertEquals("local", localPlan.tasks.single { it.task.id == "implementation" }.selectedAgentId)
+        val remoteOnlyPlan = FusionAgentPlanner.plan(FusionWorkKind.GAME_CODE_GENERATION, listOf(agents.first()))
+        assertEquals(null, remoteOnlyPlan.tasks.single { it.task.id == "implementation" }.selectedAgentId)
+        assertTrue(remoteOnlyPlan.warnings.isNotEmpty())
+        val remoteAllowed = FusionAgentPlanner.plan(FusionWorkKind.GAME_CODE_GENERATION, listOf(agents.first()), allowRemote = true)
+        assertEquals("remote", remoteAllowed.tasks.single { it.task.id == "implementation" }.selectedAgentId)
     }
 
 }
