@@ -38,7 +38,8 @@ The first target is a reliable text-RPG experience on Android. A universal video
 ### Phase 2 — Continuity and world simulation
 - Add explicit memory entries with provenance, confidence, timestamps, and visibility (player-known / NPC-known / GM-only).
 - Give every NPC a persistent identity, personality, needs, goals, skills, knowledge boundaries, memories, relationships, location, and status.
-- [x] Add a deterministic NPC intention planner that prioritizes urgent personal needs, otherwise selects the NPC's first goal, and exposes only that NPC's own memories and known facts. This produces suggestions only; it does not execute actions.\n- Simulate NPC decisions from their own knowledge and goals; never let an NPC know facts they did not learn.
+- [x] Add a deterministic NPC intention planner that prioritizes urgent personal needs, otherwise selects that NPC's first goal, and exposes only its own memories and known facts. Suggestions only; no action execution.
+- [x] Convert intentions into deterministic, typed, reviewable action proposals carrying campaign revision, NPC identity, motive, location, personality, and private knowledge. Proposal generation does not mutate the save; stale revisions can be detected by the existing reducer.\n- Simulate NPC decisions from their own knowledge and goals; never let an NPC know facts they did not learn.
 - [x] Add a deterministic, explicitly triggered NPC needs tick with bounded elapsed time, per-need deltas, 0–100 normalization, and no background-work claim.\n- Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
 - Track causal links between events, quests, factions, and character relationships.
 - Add a player-visible save/state screen, timeline, NPC dossiers, and manual correction tools.
