@@ -14,6 +14,7 @@ import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionTravelResolver
 import com.druk.lmplayground.data.FusionEncounterResolver
+import com.druk.lmplayground.data.FusionQuestResolver
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
 import com.druk.lmplayground.data.InventoryEntry
@@ -467,6 +468,43 @@ class FusionCampaignStateTest {
         val separated = state.copy(npcs = listOf(state.npcs.single().copy(currentLocationId = "elsewhere")))
         assertTrue(FusionEncounterResolver.record(separated, proposal) is FusionCampaignApplyResult.Rejected)
         assertTrue(state.events.isEmpty())
+    }
+
+
+    @Test
+    fun questObjectiveCompletionIsExplicitAndCompletesQuestOnlyAfterAllObjectives() {
+        val state = FusionCampaignState(
+            campaignId = "quest",
+            revision = 1,
+            world = WorldState(currentLocationId = "ruins"),
+            quests = listOf(QuestState(
+                id = "q1",
+                title = "Find the lost map",
+                objectives = listOf("Reach the ruins", "Recover the map"),
+            )),
+        )
+        val first = FusionQuestResolver.completeObjective(state, "q1", "Reach the ruins", timestamp = 10L)
+            as FusionCampaignApplyResult.Applied
+        assertEquals("[x] Reach the ruins", first.state.quests.single().objectives[0])
+        assertEquals("active", first.state.quests.single().status)
+        assertEquals("quest_objective_completed", first.state.events.single().type)
+
+        val second = FusionQuestResolver.completeObjective(first.state, "q1", "Recover the map", timestamp = 20L)
+            as FusionCampaignApplyResult.Applied
+        assertEquals("completed", second.state.quests.single().status)
+        assertTrue(second.state.quests.single().objectives.all { it.startsWith("[x] ") })
+        assertTrue(FusionQuestResolver.completeObjective(second.state, "q1", "Recover the map") is FusionCampaignApplyResult.Rejected)
+        assertEquals("active", state.quests.single().status)
+        assertTrue(state.events.isEmpty())
+    }
+
+    @Test
+    fun questObjectiveCompletionRejectsUnknownQuestAndObjective() {
+        val state = FusionCampaignState(quests = listOf(
+            QuestState("q1", "Quest", objectives = listOf("Do the thing")),
+        ))
+        assertTrue(FusionQuestResolver.completeObjective(state, "missing", "Do the thing") is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionQuestResolver.completeObjective(state, "q1", "Other thing") is FusionCampaignApplyResult.Rejected)
     }
 
     @Test
