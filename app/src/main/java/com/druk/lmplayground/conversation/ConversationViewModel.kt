@@ -510,9 +510,13 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             // before unloading the model, or teardown races an in-flight session.
             bench?.cancel()
             try { bench?.join() } catch (_: Throwable) {}
-            session?.destroy()
-            model?.unloadModel()
-            handle?.close()
+            // A FUSION specialist may own an isolated session on this model.
+            // Wait for its lease to close before unloading the shared model object.
+            modelLifecycleMutex.withLock {
+                session?.destroy()
+                model?.unloadModel()
+                handle?.close()
+            }
         }
         super.onCleared()
     }
