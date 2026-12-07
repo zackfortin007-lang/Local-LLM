@@ -6,6 +6,7 @@ import com.druk.lmplayground.data.FusionCampaignCodec
 import com.druk.lmplayground.data.FusionCampaignContextBuilder
 import com.druk.lmplayground.data.FusionCampaignState
 import com.druk.lmplayground.data.FusionNpcSimulation
+import com.druk.lmplayground.data.FusionNpcDecisionEngine
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
@@ -140,6 +141,55 @@ class FusionCampaignStateTest {
             throw AssertionError("Expected invalid elapsed time to be rejected")
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("Elapsed ticks"))
+        }
+    }
+
+    @Test
+    fun npcDecisionPlannerPrioritizesNeedsAndKeepsKnowledgePrivate() {
+        val state = FusionCampaignState(
+            npcs = listOf(
+                NpcState(
+                    id = "npc-a", name = "Ari", personality = "Cautious",
+                    needs = mapOf("hunger" to 80, "fatigue" to 90),
+                    goals = listOf("Find my sister"),
+                    knownFacts = listOf("The north gate is locked"),
+                    memories = listOf("A stranger helped me"),
+                    currentLocationId = "inn",
+                ),
+                NpcState(
+                    id = "npc-b", name = "Bram",
+                    goals = listOf("Repair the cart"),
+                    knownFacts = listOf("The bridge is broken"),
+                ),
+                NpcState(id = "npc-dead", name = "Dead", goals = listOf("Return home"), status = "dead"),
+                NpcState(id = "npc-idle", name = "Idle"),
+            ),
+        )
+
+        val decisions = FusionNpcDecisionEngine.plan(state)
+
+        assertEquals(2, decisions.size)
+        assertEquals("npc-a", decisions[0].npcId)
+        assertEquals("Find a safe place to rest", decisions[0].intention)
+        assertEquals(listOf("The north gate is locked"), decisions[0].privateKnownFacts)
+        assertEquals(listOf("A stranger helped me"), decisions[0].privateMemories)
+        assertEquals("inn", decisions[0].locationId)
+        assertEquals("npc-b", decisions[1].npcId)
+        assertEquals("Repair the cart", decisions[1].intention)
+        assertTrue(decisions[0].privateKnownFacts.none { it == "The bridge is broken" })
+    }
+
+    @Test
+    fun npcDecisionPlannerUsesStableTieBreakAndValidatesThreshold() {
+        val state = FusionCampaignState(
+            npcs = listOf(NpcState("npc", "Ari", needs = mapOf("thirst" to 80, "hunger" to 80))),
+        )
+        assertEquals("Find food", FusionNpcDecisionEngine.plan(state).single().intention)
+        try {
+            FusionNpcDecisionEngine.plan(state, needThreshold = 0)
+            throw AssertionError("Expected invalid threshold to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("threshold"))
         }
     }
 
