@@ -3438,23 +3438,21 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
         val runner = createFusionAgentRunner(allowRemote) ?: return
         val agent = com.druk.lmplayground.data.FusionAgentDescriptor(
             id = "active-model",
-            displayName = _loadedModel.value?.displayName ?: "Modèle actif",
+            displayName = _loadedModel.value?.name ?: "Modèle actif",
             supportedRoles = com.druk.lmplayground.data.FusionAgentRole.values().toSet(),
             capabilities = com.druk.lmplayground.data.FusionAgentCapability.values().toSet(),
             isLocal = !provider.fusionProviderIsRemote,
             isAvailable = true,
             maxContextTokens = 8192,
         )
-        val plan = com.druk.lmplayground.data.FusionAgentPlanner.plan(
+        val basePlan = com.druk.lmplayground.data.FusionAgentPlanner.plan(
             workKind = workKind,
             agents = listOf(agent),
             allowRemote = allowRemote,
             maxParallelTasks = 1,
             estimatedContextTokens = 0,
-        ).copy(tasks = com.druk.lmplayground.data.FusionAgentPlanner.plan(
-            workKind = workKind, agents = listOf(agent), allowRemote = allowRemote,
-            maxParallelTasks = 1, estimatedContextTokens = 0,
-        ).tasks.map { item ->
+        )
+        val plan = basePlan.copy(tasks = basePlan.tasks.map { item ->
             item.copy(task = item.task.copy(
                 instruction = item.task.instruction + "\n\nUSER'S ACTUAL REQUEST:\n" + request
             ))
