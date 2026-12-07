@@ -75,6 +75,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import com.druk.lmplayground.data.ConversationMode
 import com.druk.lmplayground.data.FusionCampaignState
+import com.druk.lmplayground.data.FusionWorkKind
 import com.druk.lmplayground.data.FusionNpcActionResolver
 import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
 import com.druk.lmplayground.data.FusionCampaignApplyResult
@@ -257,6 +258,10 @@ class ConversationFragment : Fragment() {
             var showParamsSheet by remember { mutableStateOf(false) }
             var showFusionEditor by remember { mutableStateOf(false) }
             var showFusionNpcActions by remember { mutableStateOf(false) }
+            var showFusionRunDialog by remember { mutableStateOf(false) }
+            var fusionRequest by remember { mutableStateOf("") }
+            var fusionWorkKind by remember { mutableStateOf(FusionWorkKind.RPG_WORLD_CREATION) }
+            val fusionWorkflowResult by viewModel.fusionWorkflowResult.observeAsState()
             val fusionCampaign by viewModel.fusionCampaignState.observeAsState()
             val conversationMode by viewModel.conversationMode.observeAsState(ConversationMode.GENERAL)
             // Image add-on of the loaded model that is not downloaded yet (null = nothing
@@ -266,6 +271,65 @@ class ConversationFragment : Fragment() {
             var showVisionAddOnDialog by remember { mutableStateOf(false) }
 
             val fusionUiContext = LocalContext.current
+
+            if (showFusionRunDialog) {
+                AlertDialog(
+                    onDismissRequest = { showFusionRunDialog = false },
+                    title = { Text("Lancer les spécialistes FUSION") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Choisis le travail à effectuer. Les spécialistes utiliseront le modèle actuellement chargé, un à la fois.")
+                            TextButton(onClick = {
+                                val kinds = FusionWorkKind.values()
+                                fusionWorkKind = kinds[(kinds.indexOf(fusionWorkKind) + 1) % kinds.size]
+                            }) {
+                                Text("Type : " + when (fusionWorkKind) {
+                                    FusionWorkKind.TEXT_RPG_TURN -> "Tour RPG"
+                                    FusionWorkKind.RPG_WORLD_CREATION -> "Créer un monde"
+                                    FusionWorkKind.RPG_SYSTEM_DESIGN -> "Concevoir les règles"
+                                    FusionWorkKind.GAME_CODE_GENERATION -> "Générer du code"
+                                    FusionWorkKind.GAME_TEST_AND_REPAIR -> "Tester et réparer"
+                                } + "  •  changer")
+                            }
+                            OutlinedTextField(
+                                value = fusionRequest,
+                                onValueChange = { fusionRequest = it },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp),
+                                label = { Text("Ta demande") },
+                                placeholder = { Text("Décris précisément ce que tu veux construire…") },
+                                minLines = 3,
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = fusionRequest.isNotBlank() && isModelReady,
+                            onClick = {
+                                viewModel.runFusionWorkflow(fusionWorkKind, fusionRequest)
+                                showFusionRunDialog = false
+                            }
+                        ) { Text("Démarrer") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showFusionRunDialog = false }) { Text("Annuler") }
+                    }
+                )
+            }
+
+            if (fusionWorkflowResult != null) {
+                AlertDialog(
+                    onDismissRequest = { viewModel.consumeFusionWorkflowResult() },
+                    title = { Text("Résultat FUSION") },
+                    text = {
+                        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                            Text(fusionWorkflowResult.orEmpty())
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { viewModel.consumeFusionWorkflowResult() }) { Text("Fermer") }
+                    }
+                )
+            }
 
             if (showFusionNpcActions) {
                 val campaign = fusionCampaign
@@ -814,6 +878,11 @@ class ConversationFragment : Fragment() {
                             }
                             TextButton(onClick = { showFusionEditor = true }) {
                                 Text(if (fusionCampaign == null) "＋ FUSION" else "FUSION • " + (fusionCampaign?.npcs?.size ?: 0) + " PNJ")
+                            }
+                            if (conversationMode == ConversationMode.FUSION) {
+                                TextButton(onClick = { showFusionRunDialog = true }) {
+                                    Text("Lancer spécialistes")
+                                }
                             }
                             if (fusionCampaign != null) {
                                 TextButton(onClick = { showFusionNpcActions = true }) { Text("Actions PNJ") }
