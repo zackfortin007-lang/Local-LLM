@@ -5,6 +5,7 @@ import com.druk.lmplayground.data.FactionState
 import com.druk.lmplayground.data.FusionCampaignCodec
 import com.druk.lmplayground.data.FusionCampaignContextBuilder
 import com.druk.lmplayground.data.FusionCampaignState
+import com.druk.lmplayground.data.FusionNpcSimulation
 import com.druk.lmplayground.data.FusionCampaignReducer
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
@@ -103,6 +104,43 @@ class FusionCampaignStateTest {
         assertTrue(impossible is FusionCampaignApplyResult.Rejected)
         assertEquals(3L, initial.revision)
         assertTrue(initial.inventory.isEmpty())
+    }
+
+    @Test
+    fun npcNeedsAdvanceDeterministicallyWithoutLeakingAcrossNpcs() {
+        val state = FusionCampaignState(
+            campaignId = "needs",
+            revision = 2,
+            npcs = listOf(
+                NpcState("alive", "Ari", needs = mapOf("hunger" to 20, "fatigue" to 90)),
+                NpcState("dead", "Bram", needs = mapOf("hunger" to 20), status = "dead"),
+                NpcState("other", "Cira", needs = mapOf("thirst" to 30)),
+            ),
+        )
+
+        val updated = FusionNpcSimulation.advanceNeeds(
+            state, elapsedTicks = 3,
+            deltaPerNeedPerTick = mapOf("hunger" to 10, "fatigue" to 5),
+        )
+
+        assertEquals(3L, updated.revision)
+        assertEquals(mapOf("hunger" to 50, "fatigue" to 100), updated.npcs[0].needs)
+        assertEquals(mapOf("hunger" to 20), updated.npcs[1].needs)
+        assertEquals(mapOf("thirst" to 30), updated.npcs[2].needs)
+        assertEquals(2L, state.revision)
+    }
+
+    @Test
+    fun npcNeedsSimulationRejectsInvalidElapsedTime() {
+        try {
+            FusionNpcSimulation.advanceNeeds(
+                FusionCampaignState(), elapsedTicks = 0,
+                deltaPerNeedPerTick = mapOf("hunger" to -1),
+            )
+            throw AssertionError("Expected invalid elapsed time to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("Elapsed ticks"))
+        }
     }
 
     @Test
