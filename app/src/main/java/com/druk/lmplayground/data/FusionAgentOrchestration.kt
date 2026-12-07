@@ -273,7 +273,10 @@ class FusionGenerationBackendRunner(
         },
         maxConcurrentInvocations,
         enableThinking,
-    )
+    ) {
+        // The lease wrapper above owns and destroys the injected backend.
+    }
+
     private val permits = kotlinx.coroutines.sync.Semaphore(maxConcurrentInvocations.also {
         require(it in 1..8) { "Concurrent invocation limit must be between 1 and 8" }
     })
