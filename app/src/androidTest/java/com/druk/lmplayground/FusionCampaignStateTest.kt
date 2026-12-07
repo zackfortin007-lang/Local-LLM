@@ -6,6 +6,7 @@ import com.druk.lmplayground.data.FusionCampaignCodec
 import com.druk.lmplayground.data.FusionCampaignContextBuilder
 import com.druk.lmplayground.data.FusionCampaignState
 import com.druk.lmplayground.data.FusionNpcSimulation
+import com.druk.lmplayground.data.FusionWorldTickResolver
 import com.druk.lmplayground.data.FusionNpcDecisionEngine
 import com.druk.lmplayground.data.FusionNpcActionProposalBuilder
 import com.druk.lmplayground.data.FusionNpcActionType
@@ -675,6 +676,45 @@ class FusionCampaignStateTest {
         assertEquals(FusionTrustLevel.UNKNOWN, unknown.trustLevel)
         assertEquals(FusionAffinityLevel.UNKNOWN, unknown.affinityLevel)
         assertEquals(2, state.relationships.size)
+    }
+
+
+    @Test
+    fun worldTickAdvancesTimeNeedsAndRecordsOneAtomicEvent() {
+        val state = FusionCampaignState(
+            campaignId = "world-tick",
+            revision = 4,
+            world = com.druk.lmplayground.data.WorldState(currentTime = "08:00", currentLocationId = "square"),
+            locations = listOf(LocationState("square", "Town square")),
+            npcs = listOf(
+                NpcState("ari", "Ari", needs = mapOf("hunger" to 20, "thirst" to 95), currentLocationId = "square"),
+                NpcState("dead", "Dax", needs = mapOf("hunger" to 50), status = "dead"),
+            ),
+        )
+        val result = FusionWorldTickResolver.advance(
+            state, elapsedTicks = 2, newWorldTime = "10:00",
+            deltaPerNeedPerTick = mapOf("hunger" to 5, "thirst" to 4),
+            timestamp = 777L,
+        ) as FusionCampaignApplyResult.Applied
+        assertEquals(5, result.state.revision)
+        assertEquals("10:00", result.state.world.currentTime)
+        assertEquals(30, result.state.npcs.first { it.id == "ari" }.needs["hunger"])
+        assertEquals(100, result.state.npcs.first { it.id == "ari" }.needs["thirst"])
+        assertEquals(50, result.state.npcs.first { it.id == "dead" }.needs["hunger"])
+        assertEquals("world_time_advanced", result.state.events.single().type)
+        assertEquals(777L, result.state.events.single().timestamp)
+        assertEquals("08:00", state.world.currentTime)
+        assertTrue(state.events.isEmpty())
+    }
+
+    @Test
+    fun worldTickRejectsInvalidInputsWithoutChangingCampaign() {
+        val state = FusionCampaignState(campaignId = "invalid-tick", revision = 2)
+        assertTrue(FusionWorldTickResolver.advance(state, 0, "09:00", emptyMap()) is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionWorldTickResolver.advance(state, 1, " ", emptyMap()) is FusionCampaignApplyResult.Rejected)
+        assertTrue(FusionWorldTickResolver.advance(state, 1, "09:00", mapOf("" to 1)) is FusionCampaignApplyResult.Rejected)
+        assertEquals(2, state.revision)
+        assertTrue(state.events.isEmpty())
     }
 
 }
