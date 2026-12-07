@@ -2,6 +2,7 @@ package com.druk.lmplayground
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.druk.lmplayground.data.ConversationMetadata
+import com.druk.lmplayground.data.ConversationMode
 import com.druk.lmplayground.data.FusionCampaignState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -32,4 +33,28 @@ class FusionConversationMetadataTest {
         assertEquals(null, metadata.getFusionCampaignState())
         assertEquals("still-here", metadata.getString("other"))
     }
+
+    @Test
+    fun conversationModeDefaultsToGeneralAndRoundTripsIndependently() {
+        val original = ConversationMetadata.parse("""{"webLinks":{"ref":"https://example.com"}}""")
+        assertEquals(ConversationMode.GENERAL, original.getConversationMode())
+
+        val fusion = ConversationMetadata.parse(
+            original.putConversationMode(ConversationMode.FUSION).toJson()
+        )
+        assertEquals(ConversationMode.FUSION, fusion.getConversationMode())
+        assertEquals("https://example.com", fusion.getStringMap(ConversationMetadata.KEY_WEB_LINKS)["ref"])
+
+        val general = ConversationMetadata.parse(
+            fusion.putConversationMode(ConversationMode.GENERAL).toJson()
+        )
+        assertEquals(ConversationMode.GENERAL, general.getConversationMode())
+    }
+
+    @Test
+    fun unknownConversationModeFallsBackToGeneral() {
+        val metadata = ConversationMetadata.parse("""{"conversationModeV1":"FUTURE_MODE"}""")
+        assertEquals(ConversationMode.GENERAL, metadata.getConversationMode())
+    }
+
 }
