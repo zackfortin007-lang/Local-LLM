@@ -41,6 +41,7 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - [x] Add a deterministic NPC intention planner that prioritizes urgent personal needs, otherwise selects that NPC's first goal, and exposes only its own memories and known facts. Suggestions only; no action execution.
 - [x] Convert intentions into deterministic, typed, reviewable action proposals carrying campaign revision, NPC identity, motive, location, personality, and private knowledge. Proposal generation does not mutate the save; stale revisions can be detected by the existing reducer.
 - Simulate NPC decisions from their own knowledge and goals; never let an NPC know facts they did not learn.
+- [ ] Expand action outcomes to deterministic movement, encounters, resource use, and quest consequences; current completion only resolves matching configured needs after player confirmation.
 - [x] Add a deterministic, explicitly triggered NPC needs tick with bounded elapsed time, per-need deltas, 0–100 normalization, and no background-work claim.
 - Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
 - Track causal links between events, quests, factions, and character relationships.
@@ -99,6 +100,7 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [x] Reject stale proposals using campaign revisions; reject impossible inventory changes, invalid resources, duplicate events, and malformed entities.
 - [x] Add focused tests for NPC needs progression, per-NPC isolation, dead-NPC exclusion, and invalid elapsed time (tests added; execution still pending).
 - [x] Add tests for need priority, goal fallback, deterministic tie-breaking, and NPC-private knowledge in planned decisions (tests added; execution still pending).
-- [x] Add a player-facing NPC action review dialog with explicit approve/ignore controls and an audit trail of started actions; broader per-change review remains pending.
+- [x] Add a player-facing NPC action review dialog with explicit approve/ignore controls and an audit trail of started actions.
+- [x] Add explicit player-confirmed action completion: resolve the matching need, append NPC memory and a completion event, reject duplicate completions, and never claim an outcome before player confirmation.
 - [ ] Add UI tests for campaign creation, editing, detaching, and session isolation.
 - [ ] Run CI build and Android tests; no APK is ready until these pass.
