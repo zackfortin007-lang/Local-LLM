@@ -49,7 +49,10 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - [x] Add deterministic encounter detection for co-located living NPCs and the player; recording an encounter is explicit, revision-checked, and adds an event plus participant NPC memories.
 - [x] Add player-confirmed social interaction outcomes with bounded trust/affinity changes, directed persistent relationship records, NPC memories, and an auditable event; no relationship change is inferred from unconfirmed dialogue.
 - [x] Add player-confirmed quest objective completion with exact-objective validation, event history, and automatic quest completion only after all objectives are marked complete.
-- [x] Add deterministic NPC destination proposals from personal needs/goals, selecting the nearest reachable matching location; proposals are read-only and approval advances only one validated edge.\n- [ ] Expand action outcomes to autonomous NPC scheduling, obstacles, travel time, resource costs, encounter dialogue/consequences, and richer quest triggers; travel remains explicitly approved one-edge movement and encounters are recorded, not narrated or simulated.
+- [x] Add deterministic NPC destination proposals from personal needs/goals, selecting the nearest reachable matching location; proposals are read-only and approval advances only one validated edge.
+- [x] Support confirmed social interactions between two co-located NPCs, updating both directed relationship records, both NPC memories, and a world event.
+- [x] Derive readable trust and affinity dispositions without changing canonical relationship values.
+- [ ] Expand action outcomes to autonomous NPC scheduling, obstacles, travel time, resource costs, encounter dialogue/consequences, and richer quest triggers; travel remains explicitly approved one-edge movement and encounters are recorded, not narrated or simulated.
 - [x] Add a deterministic, explicitly triggered NPC needs tick with bounded elapsed time, per-need deltas, 0–100 normalization, and no background-work claim.
 - Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
 - Track causal links between events, quests, factions, and character relationships.
