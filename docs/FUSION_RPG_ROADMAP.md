@@ -33,7 +33,8 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - Keep player-controlled facts separate from GM narration and inferred details.
 - Make saves recoverable: versioned export, validation report, explicit restore preview, and no silent overwrite.
 - Build a context packer that prioritizes current scene, player state, nearby NPC knowledge, active objectives, and recent events; report what was omitted.
-- Add deterministic rules for time, travel, resources, combat, skill checks, and progression so the model cannot silently change mechanics.
+- [x] Add typed reducer transitions for player movement, NPC movement, and location discovery with validation and event-friendly composition.
+- Add deterministic rules for time, travel/pathfinding, resources, combat, skill checks, and progression so the model cannot silently change mechanics.
 
 ### Phase 2 — Continuity and world simulation
 - Add explicit memory entries with provenance, confidence, timestamps, and visibility (player-known / NPC-known / GM-only).
@@ -41,7 +42,8 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - [x] Add a deterministic NPC intention planner that prioritizes urgent personal needs, otherwise selects that NPC's first goal, and exposes only its own memories and known facts. Suggestions only; no action execution.
 - [x] Convert intentions into deterministic, typed, reviewable action proposals carrying campaign revision, NPC identity, motive, location, personality, and private knowledge. Proposal generation does not mutate the save; stale revisions can be detected by the existing reducer.
 - Simulate NPC decisions from their own knowledge and goals; never let an NPC know facts they did not learn.
-- [ ] Expand action outcomes to deterministic movement, encounters, resource use, and quest consequences; current completion only resolves matching configured needs after player confirmation.
+- [x] Add validated player/NPC location transitions and explicit location discovery; movement rejects unknown destinations and dead NPCs.
+- [ ] Expand action outcomes to deterministic pathfinding, encounters, resource use, and quest consequences; movement is currently an explicit validated transition, not an autonomous travel simulation.
 - [x] Add a deterministic, explicitly triggered NPC needs tick with bounded elapsed time, per-need deltas, 0–100 normalization, and no background-work claim.
 - Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
 - Track causal links between events, quests, factions, and character relationships.
