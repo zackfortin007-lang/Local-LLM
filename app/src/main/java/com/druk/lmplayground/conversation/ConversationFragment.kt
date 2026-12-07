@@ -75,6 +75,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import com.druk.lmplayground.data.FusionCampaignState
 import com.druk.lmplayground.data.FusionNpcActionResolver
+import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.WorldState
 import com.druk.lmplayground.data.PlayerState
@@ -278,6 +279,17 @@ class ConversationFragment : Fragment() {
                                 is FusionCampaignApplyResult.Rejected -> Toast.makeText(
                                     fusionUiContext, result.reason, Toast.LENGTH_LONG
                                 ).show()
+                            }
+                        },
+                        onComplete = { eventId ->
+                            val latest = viewModel.fusionCampaignState.value
+                            if (latest != null) {
+                                when (val result = FusionNpcActionCompletionResolver.complete(latest, eventId)) {
+                                    is FusionCampaignApplyResult.Applied -> viewModel.saveFusionCampaignState(result.state)
+                                    is FusionCampaignApplyResult.Rejected -> Toast.makeText(
+                                        fusionUiContext, result.reason, Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             }
                         }
                     )
