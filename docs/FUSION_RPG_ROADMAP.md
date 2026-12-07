@@ -8,6 +8,15 @@ Add an optional, self-contained RPG workspace for long-running text adventures p
 
 The first target is a reliable text-RPG experience on Android. A universal video-game creation workspace is a later, separate phase; it must not be represented as available until implemented and tested.
 
+## General chat remains a first-class feature
+
+- [x] Keep the existing Local LLM application and ordinary assistant conversations as the default experience.
+- [x] Add an independent per-conversation mode marker: GENERAL (default for old and new chats) or FUSION.
+- [x] Persist the selected mode in the existing generic conversation metadata, without a Room schema migration and without overwriting web-link or campaign metadata.
+- [x] Expose a mode switch in the conversation UI; opening another chat restores that chat's own mode.
+- [ ] Ensure every FUSION-only prompt, tool, agent workflow and campaign operation is gated by the current conversation's FUSION mode, while all existing general chat behavior remains unchanged.
+- [ ] Add UI and integration tests for switching modes, opening old chats, starting new chats, and verifying that campaign context never leaks into GENERAL conversations.
+
 ## Non-negotiable design principles
 
 - **Offline-first:** RPG state is stored locally. No cloud account or paid API is required for local models.
