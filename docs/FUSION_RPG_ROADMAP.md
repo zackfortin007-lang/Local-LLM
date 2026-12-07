@@ -194,7 +194,7 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [x] Add a lease-based session factory contract so a provider can hold model-lifecycle ownership for the complete specialist invocation.
 - [x] Update the GenerationBackend runner to close the lease in a `finally` block after generation, including error paths.
 - [x] Preserve the simple injected-backend factory for isolated providers that do not borrow app-owned model handles.
-- [ ] Implement the ViewModel lease acquisition using `modelLifecycleMutex.lock()`, refuse acquisition while chat generation or benchmark work is active, and release only when the lease closes.
+- [x] Implement ViewModel lease acquisition using `modelLifecycleMutex.lock()`, reject acquisition while chat generation or benchmark work is active, and release only when the lease closes.
 - [ ] Keep lease acquisition restricted to loaded models implementing `FusionIsolatedSessionProvider`; LiteRT remains unsupported until it can create a genuinely separate engine/conversation.
 - [ ] Add tests proving a model reload waits for an active lease, failed generation still releases it, and normal conversation history is unchanged.
 - [ ] Run JVM tests, Android compilation, and a device smoke test.
