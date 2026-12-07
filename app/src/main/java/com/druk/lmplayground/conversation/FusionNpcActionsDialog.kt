@@ -33,12 +33,12 @@ import com.druk.lmplayground.data.FusionNpcActionProposalBuilder
 fun FusionNpcActionsDialog(
     state: FusionCampaignState,
     onDismiss: () -> Unit,
-    onApprove: (FusionNpcActionProposal) -> Unit,
+    onApprove: (FusionNpcActionProposal) -> Unit,\n    onComplete: (String) -> Unit,
 ) {
     var ignoredIds by remember(state.campaignId, state.revision) { mutableStateOf(emptySet<String>()) }
     val proposals = FusionNpcActionProposalBuilder.build(state).filterNot { it.proposalId in ignoredIds }
     val recentActions = state.events.asReversed()
-        .filter { it.type == "npc_action_started" }
+        .filter { it.type.startsWith("npc_action_started:") && state.events.none { done -> done.id == it.id + ":completed" } }
         .take(8)
 
     AlertDialog(
