@@ -40,6 +40,11 @@ import com.druk.lmplayground.data.PlayerState
 import com.druk.lmplayground.data.QuestState
 import com.druk.lmplayground.data.WorldEvent
 import com.druk.lmplayground.data.WorldState
+import com.druk.lmplayground.data.FusionAgentExecutor
+import com.druk.lmplayground.data.FusionAgentRunner
+import com.druk.lmplayground.data.FusionAgentTaskStatus
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -855,5 +860,52 @@ class FusionCampaignStateTest {
         val remoteAllowed = FusionAgentPlanner.plan(FusionWorkKind.GAME_CODE_GENERATION, listOf(agents.first()), allowRemote = true)
         assertEquals("remote", remoteAllowed.tasks.single { it.task.id == "implementation" }.selectedAgentId)
     }
+
+
+    @Test
+    fun agentExecutorRunsPrerequisitesBeforeNarrationAndReturnsOutputs() = runBlocking {
+        val agents = listOf(
+            FusionAgentDescriptor("world", "World", setOf(FusionAgentRole.WORLD_BUILDER), setOf(FusionAgentCapability.REASONING), true),
+            FusionAgentDescriptor("npc", "NPC", setOf(FusionAgentRole.NPC_SIMULATOR), setOf(FusionAgentCapability.STRUCTURED_OUTPUT), true),
+            FusionAgentDescriptor("writer", "Writer", setOf(FusionAgentRole.NARRATOR), setOf(FusionAgentCapability.CREATIVE_WRITING, FusionAgentCapability.LONG_CONTEXT), true),
+            FusionAgentDescriptor("review", "Review", setOf(FusionAgentRole.REVIEWER), setOf(FusionAgentCapability.REASONING), true),
+        )
+        val plan = FusionAgentPlanner.plan(FusionWorkKind.TEXT_RPG_TURN, agents)
+        val calls = mutableListOf<String>()
+        val result = FusionAgentExecutor.execute(plan, agents, FusionAgentRunner { agent, task, outputs ->
+            calls += task.id
+            if (task.id == "scene") {
+                check("world_facts" in outputs && "npc_intentions" in outputs)
+            }
+            task.id + " output"
+        })
+        assertTrue(result.isSuccessful)
+        assertEquals(4, result.taskResults.size)
+        assertEquals("scene output", result.outputs["scene"])
+        assertTrue(calls.indexOf("scene") > calls.indexOf("world_facts"))
+        assertTrue(calls.indexOf("scene") > calls.indexOf("npc_intentions"))
+        assertTrue(calls.indexOf("continuity_review") > calls.indexOf("scene"))
+    }
+
+    @Test
+    fun agentExecutorSkipsDependentTasksAfterFailure() = runBlocking {
+        val agents = listOf(
+            FusionAgentDescriptor("world", "World", setOf(FusionAgentRole.WORLD_BUILDER), setOf(FusionAgentCapability.REASONING), true),
+            FusionAgentDescriptor("npc", "NPC", setOf(FusionAgentRole.NPC_SIMULATOR), setOf(FusionAgentCapability.STRUCTURED_OUTPUT), true),
+            FusionAgentDescriptor("writer", "Writer", setOf(FusionAgentRole.NARRATOR), setOf(FusionAgentCapability.CREATIVE_WRITING, FusionAgentCapability.LONG_CONTEXT), true),
+            FusionAgentDescriptor("review", "Review", setOf(FusionAgentRole.REVIEWER), setOf(FusionAgentCapability.REASONING), true),
+        )
+        val plan = FusionAgentPlanner.plan(FusionWorkKind.TEXT_RPG_TURN, agents)
+        val result = FusionAgentExecutor.execute(plan, agents, FusionAgentRunner { _, task, _ ->
+            if (task.id == "world_facts") error("provider unavailable")
+            task.id
+        })
+        assertFalse(result.isSuccessful)
+        assertEquals(FusionAgentTaskStatus.FAILED, result.taskResults.single { it.taskId == "world_facts" }.status)
+        assertEquals(FusionAgentTaskStatus.SKIPPED, result.taskResults.single { it.taskId == "scene" }.status)
+        assertEquals(FusionAgentTaskStatus.SKIPPED, result.taskResults.single { it.taskId == "continuity_review" }.status)
+        assertEquals(FusionAgentTaskStatus.COMPLETED, result.taskResults.single { it.taskId == "npc_intentions" }.status)
+    }
+
 
 }
