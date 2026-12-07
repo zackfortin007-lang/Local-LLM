@@ -3375,9 +3375,9 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
                     val systemPrompt = "You are an isolated FUSION specialist (${agent.displayName}). " +
                         "Your supported roles are: $roleNames. Follow the task precisely. " +
                         "Do not claim to have changed files, run tests, or executed tools."
-                    val backend = sessionFactory.create(provider, systemPrompt)
+                    val createdBackend = sessionFactory.create(provider, systemPrompt)
                     object : com.druk.lmplayground.data.FusionBackendLease {
-                        override val backend = backend
+                        override val backend = createdBackend
                         override fun close() {
                             try {
                                 backend.destroy()
