@@ -15,6 +15,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.druk.lmplayground.data.FusionCampaignState
@@ -31,7 +35,7 @@ fun FusionNpcActionsDialog(
     onDismiss: () -> Unit,
     onApprove: (FusionNpcActionProposal) -> Unit,
 ) {
-    val proposals = FusionNpcActionProposalBuilder.build(state)
+    var ignoredIds by remember(state.campaignId, state.revision) { mutableStateOf(emptySet<String>()) }\n    val proposals = FusionNpcActionProposalBuilder.build(state).filterNot { it.proposalId in ignoredIds }
     val recentActions = state.events.asReversed()
         .filter { it.type == "npc_action_started" }
         .take(8)
@@ -65,7 +69,7 @@ fun FusionNpcActionsDialog(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { onApprove(proposal) }) { Text("Approuver") }
-                                OutlinedButton(onClick = { /* Rejected locally; campaign remains unchanged. */ }) {
+                                OutlinedButton(onClick = { ignoredIds = ignoredIds + proposal.proposalId }) {
                                     Text("Ignorer")
                                 }
                             }
