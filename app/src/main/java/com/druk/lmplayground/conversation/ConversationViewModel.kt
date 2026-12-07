@@ -3384,10 +3384,13 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             } ?: return@launch
             val sessionEntity = chatRepository?.getSession(sessionId)
             val metadata = sessionEntity?.metadata?.let(ConversationMetadata::parse)
-            _conversationMode.postValue(metadata?.getConversationMode() ?: ConversationMode.GENERAL)
+            val loadedMode = metadata?.getConversationMode() ?: ConversationMode.GENERAL
+            _conversationMode.postValue(loadedMode)
             val campaignState = sessionEntity?.metadata?.let { ConversationMetadata.parse(it).getFusionCampaignState() }
             _fusionCampaignState.postValue(campaignState)
-            fusionCampaignPromptBlock = if (_conversationMode.value == ConversationMode.FUSION) campaignState?.let {
+            // Use the local value here: postValue is asynchronous and .value may still
+            // contain the previous conversation's mode while this session is loading.
+            fusionCampaignPromptBlock = if (loadedMode == ConversationMode.FUSION) campaignState?.let {
                 FusionCampaignContextBuilder.build(it)
             }.orEmpty() else ""
             val uiMessages = messages.map { entity ->
