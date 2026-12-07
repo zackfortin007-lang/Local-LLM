@@ -89,6 +89,8 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [x] Add campaign metadata accessors without changing the Room schema or disturbing existing web-link metadata.
 - [x] Add Android tests for state round-tripping, validation, schema rejection, and metadata isolation.
 - [ ] Connect campaign creation/loading to the app UI and the actual generation prompt.
-- [ ] Inject the active campaign context into every supported generation backend and session-recreation path.
-- [ ] Add structured model-proposed state changes, conflict checks, and explicit apply/reject handling.
+- [x] Inject the active campaign context into the session-scoped system preamble and rebuild the active generation session when the state changes.
+- [x] Add a typed deterministic reducer for world time, NPCs, quests, player resources, inventory, and event history.
+- [x] Reject stale proposals using campaign revisions; reject impossible inventory changes, invalid resources, duplicate events, and malformed entities.
+- [ ] Add a player-facing review screen for proposed changes with per-change accept/reject controls and a clear audit trail.
 - [ ] Run CI build and Android tests; no APK is ready until these pass.
