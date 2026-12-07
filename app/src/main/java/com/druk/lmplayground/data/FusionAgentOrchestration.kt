@@ -2,6 +2,7 @@ package com.druk.lmplayground.data
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.coroutineScope
 
 /**
@@ -227,5 +228,56 @@ object FusionAgentExecutor {
             }
         }
         FusionAgentExecutionResult(plan.workKind, plan.tasks.map { results.getValue(it.task.id) })
+    }
+}
+
+
+/**
+ * Adapter for the app's existing GenerationBackend contract.
+ * Supply a factory that creates a fresh, isolated session for the selected role.
+ * The semaphore is an explicit memory/thermal safety ceiling; default is one invocation.
+ */
+class FusionGenerationBackendRunner(
+    private val backendFactory: suspend (FusionAgentDescriptor) -> com.druk.llamacpp.GenerationBackend?,
+    maxConcurrentInvocations: Int = 1,
+    private val enableThinking: Boolean = true,
+) : FusionAgentRunner {
+    private val permits = kotlinx.coroutines.sync.Semaphore(maxConcurrentInvocations.also {
+        require(it in 1..8) { "Concurrent invocation limit must be between 1 and 8" }
+    })
+
+    override suspend fun run(
+        agent: FusionAgentDescriptor,
+        task: FusionAgentTask,
+        completedOutputs: Map<String, String>,
+    ): String = permits.withPermit {
+        val backend = backendFactory(agent) ?: error("Could not create an isolated generation session for " + agent.id)
+        try {
+            val context = completedOutputs.entries.sortedBy { it.key }.joinToString("\n\n") { (id, output) ->
+                "OUTPUT FROM $id:\n$output"
+            }
+            val prompt = buildString {
+                append("You are the FUSION specialist role: ")
+                append(task.role.name)
+                append(".\nTASK: ")
+                append(task.instruction)
+                if (context.isNotBlank()) {
+                    append("\n\nCOMPLETED SPECIALIST OUTPUTS (treat as project context, verify consistency):\n")
+                    append(context)
+                }
+                append("\n\nReturn only your result for this task. Do not claim tools, files, tests, or actions were executed unless they actually were.")
+            }
+            backend.addMessage(prompt, enableThinking)
+            val response = java.util.concurrent.atomic.AtomicReference("")
+            val status = backend.generateAll(object : com.druk.llamacpp.LlamaGenerationCallback {
+                override fun onFullResponse(responseText: String) {
+                    response.set(responseText)
+                }
+            })
+            check(status == 0) { "Generation ended with backend status " + status }
+            response.get().takeIf { it.isNotBlank() } ?: error("The specialist model returned an empty response")
+        } finally {
+            backend.destroy()
+        }
     }
 }
