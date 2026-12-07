@@ -82,6 +82,7 @@ fun FusionNpcActionsDialog(
                     Text("Actions commencées", style = MaterialTheme.typography.titleSmall)
                     recentActions.forEach { event ->
                         Text("• ${event.summary}", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { onComplete(event.id) }) { Text("Confirmer la fin") }
                     }
                 }
             }
