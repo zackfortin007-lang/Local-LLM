@@ -123,7 +123,7 @@ object FusionNpcActionCompletionResolver {
         if (!started.type.startsWith("npc_action_started:")) return FusionCampaignApplyResult.Rejected("Event is not a supported started NPC action")
         val actionType = runCatching { FusionNpcActionType.valueOf(started.type.substringAfter("npc_action_started:")) }.getOrNull()
             ?: return FusionCampaignApplyResult.Rejected("Unknown NPC action type")
-        if (current.events.any { it.id == "$" + "startedEventId:completed" }) return FusionCampaignApplyResult.Rejected("Action was already completed")
+        if (current.events.any { it.id == startedEventId + ":completed" }) return FusionCampaignApplyResult.Rejected("Action was already completed")
         val npcId = started.actorIds.singleOrNull() ?: return FusionCampaignApplyResult.Rejected("Started action has no unique NPC actor")
         val npc = current.npcs.firstOrNull { it.id == npcId } ?: return FusionCampaignApplyResult.Rejected("NPC no longer exists")
         if (!npc.status.equals("alive", ignoreCase = true)) return FusionCampaignApplyResult.Rejected("NPC is no longer alive")
