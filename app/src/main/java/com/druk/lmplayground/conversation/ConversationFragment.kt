@@ -74,6 +74,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import com.druk.lmplayground.data.FusionCampaignState
+import com.druk.lmplayground.data.FusionNpcActionResolver
+import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.WorldState
 import com.druk.lmplayground.data.PlayerState
 import com.druk.lmplayground.files.AttachmentKind
@@ -252,12 +254,35 @@ class ConversationFragment : Fragment() {
             val modelLoadError by viewModel.modelLoadError.observeAsState()
             var showParamsSheet by remember { mutableStateOf(false) }
             var showFusionEditor by remember { mutableStateOf(false) }
+            var showFusionNpcActions by remember { mutableStateOf(false) }
             val fusionCampaign by viewModel.fusionCampaignState.observeAsState()
             // Image add-on of the loaded model that is not downloaded yet (null = nothing
             // to offer), whether it is being fetched now, and the prompt asking for it.
             val visionAddOn by viewModel.visionAddOn.observeAsState()
             val visionAddOnDownloading by viewModel.visionAddOnDownloading.observeAsState(false)
             var showVisionAddOnDialog by remember { mutableStateOf(false) }
+
+            val fusionUiContext = LocalContext.current
+
+            if (showFusionNpcActions) {
+                val campaign = fusionCampaign
+                if (campaign == null) {
+                    showFusionNpcActions = false
+                } else {
+                    FusionNpcActionsDialog(
+                        state = campaign,
+                        onDismiss = { showFusionNpcActions = false },
+                        onApprove = { proposal ->
+                            when (val result = FusionNpcActionResolver.approveAndStart(campaign, proposal)) {
+                                is FusionCampaignApplyResult.Applied -> viewModel.saveFusionCampaignState(result.state)
+                                is FusionCampaignApplyResult.Rejected -> Toast.makeText(
+                                    fusionUiContext, result.reason, Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    )
+                }
+            }
 
             if (showFusionEditor) {
                 FusionCampaignEditorDialog(
@@ -762,10 +787,17 @@ class ConversationFragment : Fragment() {
                             )
                         }
 
-                        TextButton(
-                            onClick = { showFusionEditor = true },
-                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 12.dp)
-                        ) { Text(if (fusionCampaign == null) "＋ FUSION" else "FUSION • " + (fusionCampaign?.npcs?.size ?: 0) + " PNJ") }
+                        Column(
+                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 12.dp),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            TextButton(onClick = { showFusionEditor = true }) {
+                                Text(if (fusionCampaign == null) "＋ FUSION" else "FUSION • " + (fusionCampaign?.npcs?.size ?: 0) + " PNJ")
+                            }
+                            if (fusionCampaign != null) {
+                                TextButton(onClick = { showFusionNpcActions = true }) { Text("Actions PNJ") }
+                            }
+                        }
 
                         // ---- Frosted top bar, floating over the content ----
                         ConversationBar(
