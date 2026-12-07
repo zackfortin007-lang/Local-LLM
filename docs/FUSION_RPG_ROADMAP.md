@@ -161,3 +161,15 @@ A feature is not complete because a model can produce convincing prose. It is co
 
 - [x] Restore the selected mode into a local value before rebuilding the FUSION prompt, avoiding LiveData.postValue timing races when switching between chats.
 - [ ] Add an automated regression test for switching between GENERAL and FUSION sessions and confirming no campaign prompt leaks into GENERAL.
+
+
+## Existing inference engines — integration findings
+
+- [x] Confirmed the app's shared `GenerationBackend` abstraction is used by llama.cpp, LiteRT-LM and OpenAI-compatible remote sessions.
+- [x] Added a provider-neutral runner adapter around that contract, with isolated-session factory injection and deterministic cleanup.
+- [x] Confirmed LiteRT-LM currently owns a persistent engine/conversation and its backend `destroy()` is intentionally a no-op; do not share one LiteRT conversation between specialist agents.
+- [ ] Add a dedicated FUSION model-session factory that serializes engine lifecycle changes with the existing model lifecycle mutex and never unloads the user's active general-chat model.
+- [ ] Build role-specific session pools only where memory permits; otherwise reuse one loaded model sequentially with a fresh isolated conversation per role.
+- [ ] Add cancellation, per-task timeout, output-size/token budgets, and explicit UI consent before remote data leaves the device.
+- [ ] Run Android unit/instrumentation tests and a device smoke test before marking provider integration complete.
+
