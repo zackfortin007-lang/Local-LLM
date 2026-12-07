@@ -118,6 +118,8 @@ data class NpcState(
     val id: String, val name: String, val identity: String = "", val appearance: String = "",
     val personality: String = "", val background: String = "", val skills: Map<String, Int> = emptyMap(),
     val needs: Map<String, Int> = emptyMap(), val goals: List<String> = emptyList(),
+    /** Facts this NPC has personally learned; never treat GM-only facts as NPC knowledge. */
+    val knownFacts: List<String> = emptyList(),
     val memories: List<String> = emptyList(), val relationshipToPlayer: String = "",
     val currentLocationId: String? = null, val status: String = "alive",
 ) {
