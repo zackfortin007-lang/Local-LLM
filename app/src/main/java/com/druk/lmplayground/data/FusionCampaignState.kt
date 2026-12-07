@@ -37,6 +37,9 @@ data class FusionCampaignState(
         if (npcs.map { it.id }.distinct().size != npcs.size) add("NPC IDs must be unique")
         if (quests.map { it.id }.distinct().size != quests.size) add("Quest IDs must be unique")
         if (locations.map { it.id }.distinct().size != locations.size) add("Location IDs must be unique")
+        val locationIds = locations.map { it.id }.toSet()
+        if (locations.any { it.connectedLocationIds.any { target -> target !in locationIds || target == it.id } }) add("Location connections must reference other existing locations")
+        if (locations.any { it.connectedLocationIds.distinct().size != it.connectedLocationIds.size }) add("Location connections must be unique")
         if (factions.map { it.id }.distinct().size != factions.size) add("Faction IDs must be unique")
         if (inventory.any { it.itemId.isBlank() || it.name.isBlank() }) add("Every inventory item needs an ID and name")
         if (inventory.any { it.quantity < 0 }) add("Inventory quantity cannot be negative")
@@ -150,10 +153,10 @@ data class FactionState(val id: String, val name: String, val purpose: String = 
 data class LocationState(val id: String, val name: String, val description: String = "",
     val discovered: Boolean = false, val tags: List<String> = emptyList()) {
     internal fun toJson() = JSONObject().put("id", id).put("name", name).put("description", description)
-        .put("discovered", discovered).put("tags", JSONArray(tags))
+        .put("discovered", discovered).put("tags", JSONArray(tags))\n        .put("connectedLocationIds", JSONArray(connectedLocationIds))
     companion object {
         internal fun fromJson(j: JSONObject) = LocationState(j.required("id"), j.required("name"),
-            j.optString("description"), j.optBoolean("discovered"), j.stringList("tags"))
+            j.optString("description"), j.optBoolean("discovered"), j.stringList("tags"),\n            j.stringList("connectedLocationIds"))
     }
 }
 
