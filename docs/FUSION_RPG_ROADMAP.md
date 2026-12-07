@@ -99,6 +99,6 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [x] Reject stale proposals using campaign revisions; reject impossible inventory changes, invalid resources, duplicate events, and malformed entities.
 - [x] Add focused tests for NPC needs progression, per-NPC isolation, dead-NPC exclusion, and invalid elapsed time (tests added; execution still pending).
 - [x] Add tests for need priority, goal fallback, deterministic tie-breaking, and NPC-private knowledge in planned decisions (tests added; execution still pending).
-- [ ] Add a player-facing review screen for proposed changes with per-change accept/reject controls and a clear audit trail.
+- [x] Add a player-facing NPC action review dialog with explicit approve/ignore controls and an audit trail of started actions; broader per-change review remains pending.
 - [ ] Add UI tests for campaign creation, editing, detaching, and session isolation.
 - [ ] Run CI build and Android tests; no APK is ready until these pass.
