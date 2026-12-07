@@ -43,7 +43,9 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - [x] Convert intentions into deterministic, typed, reviewable action proposals carrying campaign revision, NPC identity, motive, location, personality, and private knowledge. Proposal generation does not mutate the save; stale revisions can be detected by the existing reducer.
 - Simulate NPC decisions from their own knowledge and goals; never let an NPC know facts they did not learn.
 - [x] Add validated player/NPC location transitions and explicit location discovery; movement rejects unknown destinations and dead NPCs.
-- [ ] Expand action outcomes to deterministic pathfinding, encounters, resource use, and quest consequences; movement is currently an explicit validated transition, not an autonomous travel simulation.
+- [x] Store directed connections between locations and validate that every edge points to a distinct existing location.
+- [x] Add deterministic shortest-route search and one-edge-at-a-time player/NPC travel; each arrival is persisted as an event and NPC travel is added to that NPC's memories.
+- [ ] Expand action outcomes to deterministic pathfinding, encounters, resource use, and quest consequences; travel currently advances one edge per explicit call; autonomous NPC scheduling, obstacles, travel time, encounters, and costs remain future work.
 - [x] Add a deterministic, explicitly triggered NPC needs tick with bounded elapsed time, per-need deltas, 0–100 normalization, and no background-work claim.
 - Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
 - Track causal links between events, quests, factions, and character relationships.
