@@ -151,7 +151,8 @@ data class FactionState(val id: String, val name: String, val purpose: String = 
 }
 
 data class LocationState(val id: String, val name: String, val description: String = "",
-    val discovered: Boolean = false, val tags: List<String> = emptyList()) {
+    val discovered: Boolean = false, val tags: List<String> = emptyList(),
+    val connectedLocationIds: List<String> = emptyList()) {
     internal fun toJson() = JSONObject().put("id", id).put("name", name).put("description", description)
         .put("discovered", discovered).put("tags", JSONArray(tags))\n        .put("connectedLocationIds", JSONArray(connectedLocationIds))
     companion object {
