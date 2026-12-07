@@ -37,6 +37,7 @@ import com.druk.lmplayground.data.ChatRepository
 import com.druk.lmplayground.data.ChatSessionEntity
 import com.druk.lmplayground.data.FolderEntity
 import com.druk.lmplayground.data.ConversationMetadata
+import com.druk.lmplayground.data.ConversationMode
 import com.druk.lmplayground.data.FusionCampaignState
 import com.druk.lmplayground.data.FusionCampaignContextBuilder
 import com.druk.lmplayground.data.MemoryNoteEntity
@@ -392,6 +393,8 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
     private var fusionCampaignPromptBlock: String = ""
     private val _fusionCampaignState = MutableLiveData<FusionCampaignState?>(null)
     val fusionCampaignState: LiveData<FusionCampaignState?> = _fusionCampaignState
+    private val _conversationMode = MutableLiveData(ConversationMode.GENERAL)
+    val conversationMode: LiveData<ConversationMode> = _conversationMode
 
     private val memoryObserver = Observer<List<MemoryNoteEntity>> { notes ->
         memoryPromptBlock = buildMemoryBlock(notes)
@@ -3357,6 +3360,8 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
                 null
             } ?: return@launch
             val sessionEntity = chatRepository?.getSession(sessionId)
+            val metadata = sessionEntity?.metadata?.let(ConversationMetadata::parse)
+            _conversationMode.postValue(metadata?.getConversationMode() ?: ConversationMode.GENERAL)
             val campaignState = sessionEntity?.metadata?.let { ConversationMetadata.parse(it).getFusionCampaignState() }
             _fusionCampaignState.postValue(campaignState)
             fusionCampaignPromptBlock = campaignState?.let {
