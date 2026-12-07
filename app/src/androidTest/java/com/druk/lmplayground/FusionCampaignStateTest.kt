@@ -3,6 +3,7 @@ package com.druk.lmplayground
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.druk.lmplayground.data.FactionState
 import com.druk.lmplayground.data.FusionCampaignCodec
+import com.druk.lmplayground.data.FusionCampaignContextBuilder
 import com.druk.lmplayground.data.FusionCampaignState
 import com.druk.lmplayground.data.InventoryEntry
 import com.druk.lmplayground.data.NpcState
@@ -26,7 +27,7 @@ class FusionCampaignStateTest {
             world = WorldState("Ashfall", "Dark fantasy", "Day 3, dusk", "village", "No resurrection"),
             player = PlayerState("Mira", "Ranger", "Exile", mapOf("agility" to 7), mapOf("health" to 12)),
             npcs = listOf(NpcState("npc-1", "Tarin", personality = "Cautious",
-                goals = listOf("Find his sister"), memories = listOf("Player saved him"))),
+                goals = listOf("Find his sister"), knownFacts = listOf("Player saved him"), memories = listOf("Player saved him"))),
             factions = listOf(FactionState("faction-1", "The Wardens", influence = 3)),
             quests = listOf(QuestState("quest-1", "Missing", status = "active")),
             inventory = listOf(InventoryEntry("item-1", "Rope", 2)),
@@ -44,6 +45,30 @@ class FusionCampaignStateTest {
         assertEquals(original.inventory, restored.inventory)
         assertEquals(original.events, restored.events)
         assertEquals(5L, restored.revision)
+    }
+
+    @Test
+    fun contextBuilderPrioritizesWorldPlayerAndActiveQuestWithinBudget() {
+        val state = FusionCampaignState(
+            world = WorldState(name = "Ashfall", currentTime = "Dusk"),
+            player = PlayerState(name = "Mira"),
+            quests = listOf(QuestState("q1", "Find the healer", status = "active")),
+            events = (1..20).map { WorldEvent("e$it", it.toLong(), "event", "Event number $it") },
+        )
+        val context = FusionCampaignContextBuilder.build(state, 700)
+        assertTrue(context.contains("Ashfall"))
+        assertTrue(context.contains("Mira"))
+        assertTrue(context.contains("Find the healer"))
+        assertTrue(context.length <= 700)
+    }
+
+    @Test
+    fun npcKnowledgeSurvivesSerialization() {
+        val npc = NpcState("npc", "Tarin", knownFacts = listOf("The gate is locked"))
+        val restored = FusionCampaignCodec.decode(
+            FusionCampaignCodec.encode(FusionCampaignState(npcs = listOf(npc)))
+        )
+        assertEquals(listOf("The gate is locked"), restored.npcs.single().knownFacts)
     }
 
     @Test
