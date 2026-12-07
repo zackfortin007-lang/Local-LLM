@@ -199,3 +199,16 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [ ] Add tests proving a model reload waits for an active lease, failed generation still releases it, and normal conversation history is unchanged.
 - [ ] Run JVM tests, Android compilation, and a device smoke test.
 
+
+
+## FUSION workflow launch path
+
+- [x] Add a ViewModel entry point for explicit specialist workflows in FUSION conversations.
+- [x] Attach the user's actual request to each planned specialist task.
+- [x] Execute one specialist at a time on the active isolated-session-capable model.
+- [x] Surface task outputs and partial failures in the conversation UI without writing into normal chat history or mutating campaign state.
+- [x] Prevent ordinary chat sends while a specialist workflow is active.
+- [x] Add a workflow-type selector and request dialog in the FUSION toolbar.
+- [ ] Add cancellation/progress reporting per specialist task and persist workflow history separately from ordinary chat.
+- [ ] Validate the UI and ViewModel changes with JVM tests, Android compilation, and a device run.
+
