@@ -45,6 +45,8 @@ data class FusionCampaignState(
         if (inventory.any { it.quantity < 0 }) add("Inventory quantity cannot be negative")
         if (inventory.map { it.itemId }.distinct().size != inventory.size) add("Inventory item IDs must be unique")
         if (relationships.any { it.characterId.isBlank() || it.targetId.isBlank() }) add("Relationships need character and target IDs")
+        if (relationships.any { it.characterId == it.targetId || it.trust !in -100..100 || it.affinity !in -100..100 }) add("Relationships must have distinct characters and values between -100 and 100")
+        if (relationships.map { it.characterId to it.targetId }.distinct().size != relationships.size) add("Relationship pairs must be unique")
         if (events.map { it.id }.distinct().size != events.size) add("World event IDs must be unique")
         if (npcs.size > MAX_COLLECTION_SIZE || quests.size > MAX_COLLECTION_SIZE ||
             locations.size > MAX_COLLECTION_SIZE || factions.size > MAX_COLLECTION_SIZE ||
