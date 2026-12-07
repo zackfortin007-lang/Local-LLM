@@ -12,6 +12,7 @@ import com.druk.lmplayground.data.FusionNpcActionType
 import com.druk.lmplayground.data.FusionNpcActionResolver
 import com.druk.lmplayground.data.FusionNpcActionCompletionResolver
 import com.druk.lmplayground.data.FusionCampaignReducer
+import com.druk.lmplayground.data.FusionTravelResolver
 import com.druk.lmplayground.data.FusionCampaignApplyResult
 import com.druk.lmplayground.data.FusionCampaignChange
 import com.druk.lmplayground.data.InventoryEntry
@@ -355,6 +356,67 @@ class FusionCampaignStateTest {
         ))
         assertTrue(result is FusionCampaignApplyResult.Rejected)
         assertEquals(null, state.npcs.single().currentLocationId)
+    }
+
+
+    @Test
+    fun travelUsesShortestConnectedRouteAndAdvancesOnlyOneEdge() {
+        val state = FusionCampaignState(
+            campaignId = "route",
+            revision = 2,
+            world = WorldState(currentLocationId = "square"),
+            locations = listOf(
+                LocationState("square", "Square", discovered = true, connectedLocationIds = listOf("market", "park")),
+                LocationState("market", "Market", connectedLocationIds = listOf("inn")),
+                LocationState("park", "Park", connectedLocationIds = listOf("inn")),
+                LocationState("inn", "Inn"),
+            ),
+        )
+        assertEquals(listOf("square", "market", "inn"),
+            FusionTravelResolver.shortestRoute(state, "square", "inn"))
+
+        val moved = FusionTravelResolver.movePlayerOneStep(state, "inn", timestamp = 77L)
+            as FusionCampaignApplyResult.Applied
+        assertEquals("market", moved.state.world.currentLocationId)
+        assertEquals("player_travelled", moved.state.events.single().type)
+        assertEquals("market", moved.state.events.single().locationId)
+        assertTrue(moved.state.locations.single { it.id == "market" }.discovered)
+        assertEquals("square", state.world.currentLocationId)
+    }
+
+    @Test
+    fun travelRejectsDisconnectedLocationsAndMovesNpcAlongOneEdge() {
+        val state = FusionCampaignState(
+            campaignId = "npc-route",
+            world = WorldState(currentLocationId = "home"),
+            locations = listOf(
+                LocationState("home", "Home", discovered = true, connectedLocationIds = listOf("road")),
+                LocationState("road", "Road", connectedLocationIds = listOf("village")),
+                LocationState("village", "Village"),
+                LocationState("island", "Island"),
+            ),
+            npcs = listOf(NpcState("npc", "Ari", currentLocationId = "home")),
+        )
+        assertTrue(FusionTravelResolver.movePlayerOneStep(state, "island") is FusionCampaignApplyResult.Rejected)
+        val moved = FusionTravelResolver.moveNpcOneStep(state, "npc", "village", timestamp = 88L)
+            as FusionCampaignApplyResult.Applied
+        assertEquals("road", moved.state.npcs.single().currentLocationId)
+        assertEquals("npc_travelled", moved.state.events.single().type)
+        assertTrue(moved.state.npcs.single().memories.last().contains("home to road"))
+    }
+
+    @Test
+    fun campaignRejectsUnknownOrDuplicateLocationConnections() {
+        val unknown = FusionCampaignState(locations = listOf(
+            LocationState("home", "Home", connectedLocationIds = listOf("missing")),
+        ))
+        assertTrue(unknown.validate().any { it.contains("connections") })
+
+        val duplicate = FusionCampaignState(locations = listOf(
+            LocationState("home", "Home", connectedLocationIds = listOf("road", "road")),
+            LocationState("road", "Road"),
+        ))
+        assertTrue(duplicate.validate().any { it.contains("unique") })
     }
 
     @Test
