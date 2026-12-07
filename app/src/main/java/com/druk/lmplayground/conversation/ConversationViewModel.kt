@@ -3357,8 +3357,7 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
                 null
             } ?: return@launch
             val sessionEntity = chatRepository?.getSession(sessionId)
-            val campaignState = sessionEntity?.metadata?.let(ConversationMetadata::parse)
-                ?.getFusionCampaignState()
+            val campaignState = sessionEntity?.metadata?.let { ConversationMetadata.parse(it).getFusionCampaignState() }
             _fusionCampaignState.postValue(campaignState)
             fusionCampaignPromptBlock = campaignState?.let {
                 FusionCampaignContextBuilder.build(it)
