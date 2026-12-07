@@ -2018,7 +2018,7 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
      */
     @MainThread
     fun sendUserMessage(content: String) {
-        if (_isGenerating.value == true) return
+        if (_isGenerating.value == true || fusionWorkflowJob?.isActive == true) return
         val hasReadyImage = _stagedAttachments.value.orEmpty()
             .any { it.kind == AttachmentKind.IMAGE && it.state is StagedState.Ready }
         // Lazy vision: the CLIP projector loads only now, at the first image
@@ -3397,6 +3397,9 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
 
     private val _fusionWorkflowResult = MutableLiveData<String?>(null)
     val fusionWorkflowResult: LiveData<String?> = _fusionWorkflowResult
+    private val _fusionWorkflowRunning = MutableLiveData(false)
+    val fusionWorkflowRunning: LiveData<Boolean> = _fusionWorkflowRunning
+    private var fusionWorkflowJob: Job? = null
 
     @MainThread
     fun consumeFusionWorkflowResult() { _fusionWorkflowResult.value = null }
@@ -3422,8 +3425,8 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             _userError.value = "Décris ce que tu veux que FUSION réalise."
             return
         }
-        if (_isGenerating.value == true || generatingJob?.isActive == true || benchmarkJob?.isActive == true) {
-            _userError.value = "Termine d'abord la génération ou le benchmark en cours."
+        if (_isGenerating.value == true || generatingJob?.isActive == true || benchmarkJob?.isActive == true || fusionWorkflowJob?.isActive == true) {
+            _userError.value = "Termine d'abord la génération, le benchmark ou le workflow FUSION en cours."
             return
         }
         val provider = llamaModel as? com.druk.lmplayground.data.FusionIsolatedSessionProvider
@@ -3458,7 +3461,8 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             ))
         })
         _fusionWorkflowResult.value = null
-        viewModelScope.launch {
+        _fusionWorkflowRunning.value = true
+        fusionWorkflowJob = viewModelScope.launch {
             try {
                 val result = com.druk.lmplayground.data.FusionAgentExecutor.execute(plan, listOf(agent), runner)
                 val report = buildString {
@@ -3477,6 +3481,9 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
                 throw cancelled
             } catch (failure: Exception) {
                 _fusionWorkflowResult.postValue("FUSION — échec\n" + (failure.message ?: failure::class.java.simpleName))
+            } finally {
+                _fusionWorkflowRunning.postValue(false)
+                fusionWorkflowJob = null
             }
         }
     }
