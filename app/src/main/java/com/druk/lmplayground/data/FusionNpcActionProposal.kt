@@ -132,7 +132,7 @@ object FusionNpcActionCompletionResolver {
             FusionNpcActionType.SEEK_WATER -> setOf("thirst", "water", "soif")
             FusionNpcActionType.REST -> setOf("fatigue", "tiredness", "sleep", "fatigue/sommeil")
             FusionNpcActionType.SEEK_SAFETY -> setOf("stress", "fear", "peur")
-            FusionNpcActionType.ADDRESS_NEED -> emptySet()
+            FusionNpcActionType.ADDRESS_NEED -> setOf(started.summary.substringAfter("Address need: ", "").lowercase())
             FusionNpcActionType.PURSUE_GOAL -> emptySet()
         }
         val updated = npc.copy(
