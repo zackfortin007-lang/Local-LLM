@@ -1,0 +1,142 @@
+package com.druk.lmplayground.data
+
+/**
+ * Model-agnostic planning layer for FUSION's specialist agents.
+ * Plans work only: it does not call providers or pretend models have run.
+ */
+enum class FusionAgentRole {
+    COORDINATOR, GAME_DESIGNER, WORLD_BUILDER, NARRATOR, NPC_SIMULATOR,
+    RULES_ENGINEER, CODE_GENERATOR, TEST_ENGINEER, REVIEWER,
+}
+
+enum class FusionAgentCapability {
+    REASONING, CREATIVE_WRITING, STRUCTURED_OUTPUT, CODE_GENERATION,
+    CODE_REVIEW, LONG_CONTEXT, FAST_RESPONSE,
+}
+
+data class FusionAgentDescriptor(
+    val id: String,
+    val displayName: String,
+    val supportedRoles: Set<FusionAgentRole>,
+    val capabilities: Set<FusionAgentCapability>,
+    val isLocal: Boolean,
+    val isAvailable: Boolean = true,
+    val maxContextTokens: Int = 0,
+)
+
+enum class FusionWorkKind {
+    TEXT_RPG_TURN, RPG_WORLD_CREATION, RPG_SYSTEM_DESIGN,
+    GAME_CODE_GENERATION, GAME_TEST_AND_REPAIR,
+}
+
+data class FusionAgentTask(
+    val id: String,
+    val role: FusionAgentRole,
+    val instruction: String,
+    val dependsOn: List<String> = emptyList(),
+    val preferredCapabilities: Set<FusionAgentCapability> = emptySet(),
+    val estimatedContextTokens: Int = 0,
+    val allowRemote: Boolean = false,
+)
+
+data class FusionPlannedAgentTask(
+    val task: FusionAgentTask,
+    val selectedAgentId: String?,
+    val alternatives: List<String>,
+    val canRunInParallel: Boolean,
+    val unavailableReason: String? = null,
+)
+
+data class FusionAgentPlan(
+    val workKind: FusionWorkKind,
+    val tasks: List<FusionPlannedAgentTask>,
+    val maxParallelTasks: Int,
+    val warnings: List<String>,
+) {
+    fun validate(): List<String> = buildList {
+        val ids = tasks.map { it.task.id }
+        if ( ids.any { it.isBlank() } || ids.distinct().size != ids.size) add("Task IDs must be nonblank and unique")
+        val known = ids.toSet()
+        tasks.forEach { item ->
+            if (item.task.dependsOn.any { it !in known }) add("Task " + item.task.id + " depends on an unknown task")
+            if (item.task.dependsOn.contains(item.task.id)) add("Task " + item.task.id + " cannot depend on itself")
+        }
+        if (maxParallelTasks !in 1..8) add("Parallel task limit must be between 1 and 8")
+    }
+}
+
+/** Independent tasks can run concurrently; dependent tasks wait for prerequisites. */
+object FusionAgentPlanner {
+    fun plan(
+        workKind: FusionWorkKind,
+        agents: List<FusionAgentDescriptor>,
+        allowRemote: Boolean = false,
+        maxParallelTasks: Int = 3,
+        estimatedContextTokens: Int = 0,
+    ): FusionAgentPlan {
+        require(maxParallelTasks in 1..8) { "Parallel task limit must be between 1 and 8" }
+        require(estimatedContextTokens >= 0) { "Context estimate cannot be negative" }
+        val tasks = tasksFor(workKind, allowRemote, estimatedContextTokens)
+        val warnings = mutableListOf<String>()
+        val planned = tasks.map { task ->
+            val eligible = agents.filter { agent ->
+                agent.isAvailable && task.role in agent.supportedRoles &&
+                    (allowRemote || !task.allowRemote || agent.isLocal) &&
+                    (task.estimatedContextTokens == 0 || agent.maxContextTokens == 0 ||
+                        agent.maxContextTokens >= task.estimatedContextTokens)
+            }.sortedWith(
+                compareByDescending<FusionAgentDescriptor> { agent ->
+                    task.preferredCapabilities.count { it in agent.capabilities }
+                }.thenByDescending { it.isLocal }.thenBy { it.id },
+            )
+            val chosen = eligible.firstOrNull()
+            if (chosen == null) warnings += "No compatible configured model for task " + task.id + " (" + task.role + ")"
+            FusionPlannedAgentTask(
+                task, chosen?.id, eligible.drop(1).map { it.id },
+                task.dependsOn.isEmpty(),
+                if (chosen == null) "No compatible configured model is available" else null,
+            )
+        }
+        return FusionAgentPlan(workKind, planned, maxParallelTasks, warnings).also {
+            require(it.validate().isEmpty()) { it.validate().joinToString("; ") }
+        }
+    }
+
+    private fun tasksFor(kind: FusionWorkKind, allowRemote: Boolean, context: Int): List<FusionAgentTask> {
+        fun task(
+            id: String, role: FusionAgentRole, instruction: String,
+            dependsOn: List<String> = emptyList(),
+            capabilities: Set<FusionAgentCapability> = setOf(FusionAgentCapability.REASONING, FusionAgentCapability.STRUCTURED_OUTPUT),
+        ) = FusionAgentTask(id, role, instruction, dependsOn, capabilities, context, allowRemote)
+        return when (kind) {
+            FusionWorkKind.TEXT_RPG_TURN -> listOf(
+                task("world_facts", FusionAgentRole.WORLD_BUILDER, "Retrieve canonical world facts."),
+                task("npc_intentions", FusionAgentRole.NPC_SIMULATOR, "Propose individual NPC intentions from needs, goals, memories, routines and knowledge boundaries."),
+                task("scene", FusionAgentRole.NARRATOR, "Compose scene and dialogue without choosing actions or thoughts for the player.", listOf("world_facts", "npc_intentions"), setOf(FusionAgentCapability.CREATIVE_WRITING, FusionAgentCapability.LONG_CONTEXT)),
+                task("continuity_review", FusionAgentRole.REVIEWER, "Check canonical state, rules, NPC knowledge and player agency.", listOf("scene")),
+            )
+            FusionWorkKind.RPG_WORLD_CREATION -> listOf(
+                task("world_concept", FusionAgentRole.WORLD_BUILDER, "Design setting, geography, history, cultures and factions."),
+                task("gameplay_rules", FusionAgentRole.RULES_ENGINEER, "Design consistent deterministic rules, resources, skills and progression."),
+                task("npc_cast", FusionAgentRole.NPC_SIMULATOR, "Create distinct NPC identities, goals, needs, routines and relationships."),
+                task("world_package", FusionAgentRole.COORDINATOR, "Integrate and validate the world package.", listOf("world_concept", "gameplay_rules", "npc_cast")),
+            )
+            FusionWorkKind.RPG_SYSTEM_DESIGN -> listOf(
+                task("requirements", FusionAgentRole.GAME_DESIGNER, "Turn the request into explicit gameplay requirements."),
+                task("rules", FusionAgentRole.RULES_ENGINEER, "Specify deterministic mechanics and state transitions.", listOf("requirements")),
+                task("design_review", FusionAgentRole.REVIEWER, "Find contradictions, exploits and missing edge cases.", listOf("rules")),
+            )
+            FusionWorkKind.GAME_CODE_GENERATION -> listOf(
+                task("technical_design", FusionAgentRole.GAME_DESIGNER, "Break the request into architecture and acceptance criteria."),
+                task("implementation", FusionAgentRole.CODE_GENERATOR, "Generate small reviewable code changes.", listOf("technical_design"), setOf(FusionAgentCapability.CODE_GENERATION, FusionAgentCapability.STRUCTURED_OUTPUT)),
+                task("code_review", FusionAgentRole.REVIEWER, "Review changes for correctness and maintainability.", listOf("implementation"), setOf(FusionAgentCapability.CODE_REVIEW, FusionAgentCapability.REASONING)),
+            )
+            FusionWorkKind.GAME_TEST_AND_REPAIR -> listOf(
+                task("test_plan", FusionAgentRole.TEST_ENGINEER, "Derive tests from expected behavior and known defects."),
+                task("test_execution", FusionAgentRole.TEST_ENGINEER, "Run available tests and report observed results only.", listOf("test_plan")),
+                task("repair", FusionAgentRole.CODE_GENERATOR, "Propose minimal fixes for confirmed failures.", listOf("test_execution"), setOf(FusionAgentCapability.CODE_GENERATION, FusionAgentCapability.REASONING)),
+                task("repair_review", FusionAgentRole.REVIEWER, "Review fixes and identify regression tests.", listOf("repair"), setOf(FusionAgentCapability.CODE_REVIEW, FusionAgentCapability.REASONING)),
+            )
+        }
+    }
+}
