@@ -8,6 +8,16 @@ Add an optional, self-contained RPG workspace for long-running text adventures p
 
 The first target is a reliable text-RPG experience on Android. A universal video-game creation workspace is a later, separate phase; it must not be represented as available until implemented and tested.
 
+## Agent execution foundation
+
+- [x] Execute a reviewed specialist plan in dependency order, with a configurable concurrency ceiling (1–8).
+- [x] Run independent tasks concurrently, then pass their completed outputs to dependent tasks.
+- [x] Capture per-task success/failure and skip downstream work when a prerequisite fails.
+- [x] Keep provider invocation behind an injected runner interface; no model is silently loaded and no remote provider is enabled implicitly.
+- [ ] Implement concrete adapters for the existing local llama.cpp / LiteRT session and explicitly configured OpenAI-compatible remote servers.
+- [ ] Add user controls for model-to-role assignments, context limits, and phone resource-aware concurrency.
+- [ ] Connect agent execution only to explicit FUSION/RPG and game-development actions, never ordinary chat.
+
 ## General chat remains a first-class feature
 
 - [x] Keep the existing Local LLM application and ordinary assistant conversations as the default experience.
