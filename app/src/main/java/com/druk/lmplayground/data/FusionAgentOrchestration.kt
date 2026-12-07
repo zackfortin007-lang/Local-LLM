@@ -140,3 +140,88 @@ object FusionAgentPlanner {
         }
     }
 }
+
+
+/** A single specialist invocation. Implementations can wrap local or explicitly-enabled remote models. */
+fun interface FusionAgentRunner {
+    suspend fun run(agent: FusionAgentDescriptor, task: FusionAgentTask, completedOutputs: Map<String, String>): String
+}
+
+enum class FusionAgentTaskStatus { COMPLETED, FAILED, SKIPPED }
+
+data class FusionAgentTaskResult(
+    val taskId: String,
+    val agentId: String?,
+    val status: FusionAgentTaskStatus,
+    val output: String? = null,
+    val error: String? = null,
+)
+
+data class FusionAgentExecutionResult(val workKind: FusionWorkKind, val taskResults: List<FusionAgentTaskResult>) {
+    val outputs: Map<String, String>
+        get() = taskResults.mapNotNull { result -> result.output?.let { result.taskId to it } }.toMap()
+    val isSuccessful: Boolean
+        get() = taskResults.all { it.status == FusionAgentTaskStatus.COMPLETED }
+}
+
+/** Executes a reviewed plan in dependency waves; it never selects models or touches normal chat. */
+object FusionAgentExecutor {
+    suspend fun execute(
+        plan: FusionAgentPlan,
+        agents: List<FusionAgentDescriptor>,
+        runner: FusionAgentRunner,
+    ): FusionAgentExecutionResult = kotlinx.coroutines.coroutineScope {
+        val errors = plan.validate()
+        require(errors.isEmpty()) { errors.joinToString("; ") }
+        val agentById = agents.associateBy { it.id }
+        val pending = plan.tasks.associateBy { it.task.id }.toMutableMap()
+        require(pending.size == plan.tasks.size) { "Task IDs must be unique" }
+        plan.tasks.forEach { planned ->
+            planned.selectedAgentId?.let { id ->
+                val agent = agentById[id]
+                require(agent != null && agent.isAvailable) { "Selected agent is missing or unavailable: " + id }
+                require(planned.task.role in agent.supportedRoles) { "Agent " + id + " cannot perform " + planned.task.role }
+                require(agent.isLocal || planned.task.allowRemote) { "Remote agent " + id + " is not permitted" }
+            }
+        }
+        val results = linkedMapOf<String, FusionAgentTaskResult>()
+        val outputs = linkedMapOf<String, String>()
+        while (pending.isNotEmpty()) {
+            val ready = pending.values.filter { p -> p.task.dependsOn.all { it in results } }.sortedBy { it.task.id }
+            require(ready.isNotEmpty()) { "Agent plan contains a dependency cycle" }
+            val runnable = ready.filter { p -> p.task.dependsOn.all { results[it]?.status == FusionAgentTaskStatus.COMPLETED } }
+            ready.filterNot { it in runnable }.forEach { p ->
+                results[p.task.id] = FusionAgentTaskResult(p.task.id, p.selectedAgentId, FusionAgentTaskStatus.SKIPPED, error = "A prerequisite task did not complete")
+                pending.remove(p.task.id)
+            }
+            runnable.chunked(plan.maxParallelTasks).forEach { batch ->
+                val snapshot = outputs.toMap()
+                val batchResults = batch.map { planned ->
+                    kotlinx.coroutines.async {
+                        val id = planned.selectedAgentId
+                        val agent = id?.let(agentById::get)
+                        if (agent == null) {
+                            FusionAgentTaskResult(planned.task.id, id, FusionAgentTaskStatus.FAILED, error = planned.unavailableReason ?: "No agent was assigned")
+                        } else {
+                            try {
+                                val output = runner.run(agent, planned.task, snapshot)
+                                FusionAgentTaskResult(planned.task.id, id, FusionAgentTaskStatus.COMPLETED, output = output)
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                FusionAgentTaskResult(planned.task.id, id, FusionAgentTaskStatus.FAILED, error = failure.message ?: failure::class.java.simpleName)
+                            }
+                        }
+                    }
+                }.let { it.awaitAll() }
+                batch.forEachIndexed { index, planned ->
+                    val result = batchResults[index]
+                    results[planned.task.id] = result
+                    result.output?.let { outputs[planned.task.id] = it }
+                    pending.remove(planned.task.id)
+                }
+            }
+        }
+        FusionAgentExecutionResult(plan.workKind, plan.tasks.map { results.getValue(it.task.id) })
+    }
+}
