@@ -7,6 +7,9 @@ package com.druk.lmplayground.data
  */
 sealed interface FusionCampaignChange {
     data class SetWorldTime(val value: String) : FusionCampaignChange
+    data class MovePlayerToLocation(val locationId: String) : FusionCampaignChange
+    data class MoveNpcToLocation(val npcId: String, val locationId: String) : FusionCampaignChange
+    data class DiscoverLocation(val locationId: String) : FusionCampaignChange
     data class UpsertNpc(val npc: NpcState) : FusionCampaignChange
     data class UpsertQuest(val quest: QuestState) : FusionCampaignChange
     data class SetPlayerResources(val resources: Map<String, Int>) : FusionCampaignChange
@@ -47,6 +50,21 @@ object FusionCampaignReducer {
                     is FusionCampaignChange.SetWorldTime -> {
                         require(change.value.isNotBlank()) { "World time cannot be blank" }
                         next.copy(world = next.world.copy(currentTime = change.value))
+                    }
+                    is FusionCampaignChange.MovePlayerToLocation -> {
+                        require(next.locations.any { it.id == change.locationId }) { "Destination location not found" }
+                        next.copy(world = next.world.copy(currentLocationId = change.locationId))
+                    }
+                    is FusionCampaignChange.MoveNpcToLocation -> {
+                        val npc = next.npcs.firstOrNull { it.id == change.npcId }
+                            ?: throw IllegalArgumentException("NPC not found: ${change.npcId}")
+                        require(npc.status.equals("alive", ignoreCase = true)) { "Dead NPC cannot move" }
+                        require(next.locations.any { it.id == change.locationId }) { "Destination location not found" }
+                        next.copy(npcs = next.npcs.map { if (it.id == npc.id) it.copy(currentLocationId = change.locationId) else it })
+                    }
+                    is FusionCampaignChange.DiscoverLocation -> {
+                        require(next.locations.any { it.id == change.locationId }) { "Location not found" }
+                        next.copy(locations = next.locations.map { if (it.id == change.locationId) it.copy(discovered = true) else it })
                     }
                     is FusionCampaignChange.UpsertNpc -> {
                         require(change.npc.id.isNotBlank() && change.npc.name.isNotBlank()) { "NPC needs an ID and name" }
