@@ -26,20 +26,28 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - Add campaign export/import with schema version and validation.
 - Add a campaign-specific system prompt and turn format.
 - Add a compact state summary to model context while respecting the selected model's context window.
-- Add unit tests for serialization, migration, isolation between campaigns, and prompt construction.
+- Add automated tests for serialization, migration, isolation between campaigns, and prompt construction.
+- Treat every model response as a proposal: validate state changes against the canonical save before applying them.
+- Keep player-controlled facts separate from GM narration and inferred details.
+- Make saves recoverable: versioned export, validation report, explicit restore preview, and no silent overwrite.
+- Build a context packer that prioritizes current scene, player state, nearby NPC knowledge, active objectives, and recent events; report what was omitted.
+- Add deterministic rules for time, travel, resources, combat, skill checks, and progression so the model cannot silently change mechanics.
 
 ### Phase 2 — Continuity and world simulation
-- Add explicit memory entries with provenance and timestamps.
-- Add NPC records (identity, traits, goals, knowledge, relationships, current status).
-- Add a world-event log and controlled time advancement.
-- Add a player-visible save/state screen and manual correction tools.
-- Add tests that prove one campaign cannot read or mutate another campaign's data.
+- Add explicit memory entries with provenance, confidence, timestamps, and visibility (player-known / NPC-known / GM-only).
+- Give every NPC a persistent identity, personality, needs, goals, skills, knowledge boundaries, memories, relationships, location, and status.
+- Simulate NPC decisions from their own knowledge and goals; never let an NPC know facts they did not learn.
+- Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
+- Track causal links between events, quests, factions, and character relationships.
+- Add a player-visible save/state screen, timeline, NPC dossiers, and manual correction tools.
+- Add tests for campaign isolation, knowledge boundaries, deterministic rule resolution, save recovery, and long-session context compaction.
 
 ### Phase 3 — RPG creation studio
-- Add a guided campaign creator inspired by FUSION's step-by-step workflow.
-- Ask one configuration step at a time; allow free-text answers and revisions.
-- Detect conflicting settings and ask before resolving them.
-- Generate a campaign configuration and starting state only after user confirmation.
+- Implement the supplied FUSION 14-step creator faithfully: Univers, Inspirations, Ton et contenu, Difficulté et mort, Temps du monde, Création du perso, Race et origine, Passé et début, Stats et ressources, Pouvoirs, Progression et Laptop, Entourage et monde vivant, Format d'un tour, Interdits.
+- Ask one step at a time; support the pack's option lists, free text, multiple selections, revisions, and confirmation gates.
+- Never silently choose defaults or resolve conflicting choices; show the response sheet at the required checkpoints.
+- Assemble only confirmed modules, including the pack's fixed modules, and preserve the chosen response/delivery settings.
+- Add golden tests from the supplied pack's examples and verify that the generated prompt contains exactly the selected modules.
 
 ### Phase 4 — Game development assistant (separate module)
 - Explore a project workspace for source files, code generation, diffs, and test results.
@@ -47,6 +55,19 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - Use isolated workspaces, backups, and rollback.
 - Never execute generated code with unrestricted access to personal files, credentials, or the network.
 - Treat actual game-engine export/build support as a separate milestone with platform-specific tests.
+
+## Excellence gates (definition of done)
+
+A feature is not complete because a model can produce convincing prose. It is complete only when:
+- State changes are typed, validated, attributable to a turn/event, and reversible where practical.
+- The model cannot directly overwrite canonical facts without passing validation and conflict checks.
+- Campaign data is isolated; exports can be round-tripped; corrupt or unknown versions fail safely.
+- NPC knowledge is scoped per character and tested against information leaks.
+- The context builder is token-budget-aware and prioritizes relevance over transcript length.
+- Long campaigns remain usable through summaries linked to the underlying event history, not by deleting history.
+- The UI makes it possible to inspect and correct important facts without editing raw JSON.
+- Offline/local models remain first-class; remote models are optional.
+- Performance and storage limits are measured on the target phone, not assumed from desktop hardware.
 
 ## Engineering workflow
 
@@ -61,5 +82,10 @@ The first target is a reliable text-RPG experience on Android. A universal video
 
 - [x] Create a dedicated feature branch: `feature/fusion-rpg-foundation`.
 - [x] Record the product scope and implementation phases.
-- [ ] Inspect current session persistence, prompt assembly, navigation, and test architecture.
-- [ ] Implement Phase 1 in small, tested changes.
+- [x] Inspect session persistence, metadata storage, memory support, and test architecture.
+- [x] Add the first versioned campaign-state model and codec (world, player, NPCs, factions, locations, quests, inventory, relationships, event history).
+- [x] Add campaign metadata accessors without changing the Room schema or disturbing existing web-link metadata.
+- [x] Add Android tests for state round-tripping, validation, schema rejection, and metadata isolation.
+- [ ] Connect campaign creation/loading to the app UI and the actual generation prompt.
+- [ ] Add state-diff validation and a context-budget-aware campaign prompt.
+- [ ] Run CI build and Android tests; no APK is ready until these pass.
