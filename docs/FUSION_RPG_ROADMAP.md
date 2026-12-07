@@ -38,7 +38,7 @@ The first target is a reliable text-RPG experience on Android. A universal video
 ### Phase 2 — Continuity and world simulation
 - Add explicit memory entries with provenance, confidence, timestamps, and visibility (player-known / NPC-known / GM-only).
 - Give every NPC a persistent identity, personality, needs, goals, skills, knowledge boundaries, memories, relationships, location, and status.
-- Simulate NPC decisions from their own knowledge and goals; never let an NPC know facts they did not learn.
+- [x] Add a deterministic NPC intention planner that prioritizes urgent personal needs, otherwise selects the NPC's first goal, and exposes only that NPC's own memories and known facts. This produces suggestions only; it does not execute actions.\n- Simulate NPC decisions from their own knowledge and goals; never let an NPC know facts they did not learn.
 - [x] Add a deterministic, explicitly triggered NPC needs tick with bounded elapsed time, per-need deltas, 0–100 normalization, and no background-work claim.\n- Advance time through explicit world ticks with bounded work, deterministic outcomes where rules apply, and event records for every consequential change.
 - Track causal links between events, quests, factions, and character relationships.
 - Add a player-visible save/state screen, timeline, NPC dossiers, and manual correction tools.
@@ -93,7 +93,7 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [ ] Expand the editor into full inspect/edit screens for NPC knowledge, relationships, factions, locations, objectives, and event history.
 - [x] Inject the active campaign context into the session-scoped system preamble and rebuild the active generation session when the state changes.
 - [x] Add a typed deterministic reducer for world time, NPCs, quests, player resources, inventory, and event history.
-- [x] Reject stale proposals using campaign revisions; reject impossible inventory changes, invalid resources, duplicate events, and malformed entities.\n- [x] Add focused tests for NPC needs progression, per-NPC isolation, dead-NPC exclusion, and invalid elapsed time (tests added; execution still pending).
+- [x] Reject stale proposals using campaign revisions; reject impossible inventory changes, invalid resources, duplicate events, and malformed entities.\n- [x] Add focused tests for NPC needs progression, per-NPC isolation, dead-NPC exclusion, and invalid elapsed time (tests added; execution still pending).\n- [x] Add tests for need priority, goal fallback, deterministic tie-breaking, and NPC-private knowledge in planned decisions (tests added; execution still pending).
 - [ ] Add a player-facing review screen for proposed changes with per-change accept/reject controls and a clear audit trail.
 - [ ] Add UI tests for campaign creation, editing, detaching, and session isolation.
 - [ ] Run CI build and Android tests; no APK is ready until these pass.
