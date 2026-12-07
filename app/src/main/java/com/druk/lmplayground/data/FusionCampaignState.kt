@@ -31,6 +31,7 @@ data class FusionCampaignState(
         if (schemaVersion !in 1..CURRENT_SCHEMA_VERSION) add("Unsupported campaign schema version")
         if (revision < 0) add("Revision cannot be negative")
         if (npcs.any { it.id.isBlank() || it.name.isBlank() }) add("Every NPC needs an ID and name")
+        if (npcs.any { npc -> npc.dailyRoutine.any { it.startMinute !in 0..1439 || it.durationMinutes !in 1..1440 || it.activity.isBlank() || (it.locationId != null && it.locationId !in locationIds) } }) add("NPC routines need valid times, activities, and existing locations")
         if (quests.any { it.id.isBlank() || it.title.isBlank() }) add("Every quest needs an ID and title")
         if (locations.any { it.id.isBlank() || it.name.isBlank() }) add("Every location needs an ID and name")
         if (factions.any { it.id.isBlank() || it.name.isBlank() }) add("Every faction needs an ID and name")
@@ -119,6 +120,22 @@ data class PlayerState(
     }
 }
 
+data class NpcRoutineEntry(
+    val startMinute: Int,
+    val durationMinutes: Int,
+    val activity: String,
+    val locationId: String? = null,
+) {
+    internal fun toJson() = JSONObject().put("startMinute", startMinute)
+        .put("durationMinutes", durationMinutes).put("activity", activity).put("locationId", locationId)
+    companion object {
+        internal fun fromJson(j: JSONObject) = NpcRoutineEntry(
+            j.optInt("startMinute"), j.optInt("durationMinutes"), j.optString("activity"),
+            j.optString("locationId").takeIf { it.isNotBlank() },
+        )
+    }
+}
+
 data class NpcState(
     val id: String, val name: String, val identity: String = "", val appearance: String = "",
     val personality: String = "", val background: String = "", val skills: Map<String, Int> = emptyMap(),
@@ -127,18 +144,21 @@ data class NpcState(
     val knownFacts: List<String> = emptyList(),
     val memories: List<String> = emptyList(), val relationshipToPlayer: String = "",
     val currentLocationId: String? = null, val status: String = "alive",
+    val dailyRoutine: List<NpcRoutineEntry> = emptyList(),
 ) {
     internal fun toJson() = JSONObject().put("id", id).put("name", name).put("identity", identity)
         .put("appearance", appearance).put("personality", personality).put("background", background)
         .put("skills", intMap(skills)).put("needs", intMap(needs)).put("goals", JSONArray(goals))
         .put("knownFacts", JSONArray(knownFacts)).put("memories", JSONArray(memories)).put("relationshipToPlayer", relationshipToPlayer)
         .put("currentLocationId", currentLocationId).put("status", status)
+        .put("dailyRoutine", JSONArray().apply { dailyRoutine.forEach { put(it.toJson()) } })
     companion object {
         internal fun fromJson(j: JSONObject) = NpcState(j.required("id"), j.required("name"),
             j.optString("identity"), j.optString("appearance"), j.optString("personality"),
             j.optString("background"), j.intMap("skills"), j.intMap("needs"), j.stringList("goals"),
             j.stringList("knownFacts"), j.stringList("memories"), j.optString("relationshipToPlayer"),
-            j.optString("currentLocationId").takeIf { it.isNotBlank() }, j.optString("status", "alive"))
+            j.optString("currentLocationId").takeIf { it.isNotBlank() }, j.optString("status", "alive"),
+            j.array("dailyRoutine", NpcRoutineEntry::fromJson))
     }
 }
 
