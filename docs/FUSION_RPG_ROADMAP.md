@@ -18,6 +18,23 @@ The first target is a reliable text-RPG experience on Android. A universal video
 - **Backward compatibility:** existing chat sessions and model settings continue working.
 - **Honest model limits:** memory retrieval and summaries can help continuity, but cannot guarantee perfect recall or autonomous world simulation between turns.
 
+
+### Multi-model agent architecture — foundational planning added
+
+FUSION is intended to be an AI game-production workspace, not only a text-RPG narrator. It must be able to create worlds and rules, run long-form text RPGs, and later build and test playable game projects.
+
+- [x] Add a provider-independent specialist workflow planner for text-RPG turns, world creation, system design, code generation, and test/repair workflows.
+- [x] Represent specialist roles (world builder, NPC simulator, narrator, rules engineer, code generator, test engineer, reviewer and coordinator), model capabilities, context limits, task dependencies, parallelizable work, and alternative agent assignments.
+- [x] Prefer local models and exclude remote models unless remote use is explicitly enabled.
+- [ ] Connect the planner to the app's actual model/provider registry and implement a bounded concurrent executor with cancellation, timeouts, per-agent context budgets, and clear failure handling.
+- [ ] Add user-visible controls for choosing models per role, local-only mode, maximum parallel models, and whether remote providers may receive campaign/project data.
+- [ ] Add structured hand-off contracts between agents; validate every structured result and never treat generated prose as canonical campaign state or trusted code.
+- [ ] Add review gates, diff previews, backups, test execution, and rollback before generated game code can modify a project.
+- [ ] Build the guided RPG creator as its own faithful 14-step workflow, separate from in-game simulation; preserve explicit choices, approvals, conflict checks, and creator progress.
+- [ ] Build a game workspace that can create, inspect, modify, test, and repair text RPGs first, then expand to other game genres and engines.
+
+**Important:** the current planner only creates a task plan and selects compatible configured agent descriptors. It does not yet invoke multiple models or run tasks concurrently. Actual parallel execution is a later integration milestone and must be verified against the providers supported by the app.
+
 ## Phased implementation
 
 ### Phase 1 — RPG campaign foundation
