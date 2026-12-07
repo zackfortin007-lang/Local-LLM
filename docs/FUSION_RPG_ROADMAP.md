@@ -173,3 +173,17 @@ A feature is not complete because a model can produce convincing prose. It is co
 - [ ] Add cancellation, per-task timeout, output-size/token budgets, and explicit UI consent before remote data leaves the device.
 - [ ] Run Android unit/instrumentation tests and a device smoke test before marking provider integration complete.
 
+
+
+## Isolated provider session contract
+
+- [x] Add an explicit capability contract for models that guarantee independent FUSION sessions.
+- [x] Implement the contract for llama.cpp using a fresh native session per specialist task.
+- [x] Implement the contract for OpenAI-compatible remote models, with remote use denied by default and an explicit opt-in gate.
+- [x] Add conservative specialist generation settings and validation for context, sampling, and thinking budgets.
+- [x] Add JVM tests for remote consent, blank prompts, and unsafe settings.
+- [x] Keep LiteRT-LM out of the isolated-provider contract: its current backend shares one mutable engine conversation and cannot safely provide parallel isolated sessions.
+- [ ] Connect this factory to explicit FUSION UI actions and the ViewModel's model lifecycle lock; never borrow or unload the general-chat model without a dedicated lifecycle lease.
+- [ ] Add real llama.cpp multi-session memory budgeting, cancellation/timeout limits, and on-device validation.
+- [ ] Implement a LiteRT-specific isolated engine lifecycle (or keep it unsupported for concurrent specialists).
+
