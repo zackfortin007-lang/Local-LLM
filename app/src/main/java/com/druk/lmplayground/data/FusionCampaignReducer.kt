@@ -1,0 +1,101 @@
+package com.druk.lmplayground.data
+
+/**
+ * Typed, deterministic state transitions. Model output should be translated
+ * into one of these proposals by a caller; never deserialize arbitrary model
+ * prose directly into the canonical save.
+ */
+sealed interface FusionCampaignChange {
+    data class SetWorldTime(val value: String) : FusionCampaignChange
+    data class UpsertNpc(val npc: NpcState) : FusionCampaignChange
+    data class UpsertQuest(val quest: QuestState) : FusionCampaignChange
+    data class SetPlayerResources(val resources: Map<String, Int>) : FusionCampaignChange
+    data class AddInventory(val item: InventoryEntry) : FusionCampaignChange
+    data class RemoveInventory(val itemId: String, val quantity: Int) : FusionCampaignChange
+    data class RecordEvent(val event: WorldEvent) : FusionCampaignChange
+}
+
+sealed interface FusionCampaignApplyResult {
+    data class Applied(val state: FusionCampaignState) : FusionCampaignApplyResult
+    data class Rejected(val reason: String) : FusionCampaignApplyResult
+}
+
+/**
+ * Applies a proposal only if it was created against the current revision.
+ * Every accepted change creates a new revision and a bounded event history.
+ */
+object FusionCampaignReducer {
+    fun apply(
+        current: FusionCampaignState,
+        expectedRevision: Long,
+        changes: List<FusionCampaignChange>,
+    ): FusionCampaignApplyResult {
+        val existingErrors = current.validate()
+        if (existingErrors.isNotEmpty()) {
+            return FusionCampaignApplyResult.Rejected(existingErrors.joinToString("; "))
+        }
+        if (expectedRevision != current.revision) {
+            return FusionCampaignApplyResult.Rejected("Campaign changed since this proposal was created")
+        }
+        if (changes.isEmpty()) return FusionCampaignApplyResult.Rejected("Proposal contains no changes")
+        if (changes.size > MAX_CHANGES) return FusionCampaignApplyResult.Rejected("Proposal contains too many changes")
+
+        var next = current
+        try {
+            changes.forEach { change ->
+                next = when (change) {
+                    is FusionCampaignChange.SetWorldTime -> {
+                        require(change.value.isNotBlank()) { "World time cannot be blank" }
+                        next.copy(world = next.world.copy(currentTime = change.value))
+                    }
+                    is FusionCampaignChange.UpsertNpc -> {
+                        require(change.npc.id.isNotBlank() && change.npc.name.isNotBlank()) { "NPC needs an ID and name" }
+                        next.copy(npcs = next.npcs.filterNot { it.id == change.npc.id } + change.npc)
+                    }
+                    is FusionCampaignChange.UpsertQuest -> {
+                        require(change.quest.id.isNotBlank() && change.quest.title.isNotBlank()) { "Quest needs an ID and title" }
+                        next.copy(quests = next.quests.filterNot { it.id == change.quest.id } + change.quest)
+                    }
+                    is FusionCampaignChange.SetPlayerResources -> {
+                        require(change.resources.values.all { it >= 0 }) { "Player resources cannot be negative" }
+                        next.copy(player = next.player.copy(resources = change.resources))
+                    }
+                    is FusionCampaignChange.AddInventory -> {
+                        require(change.item.itemId.isNotBlank() && change.item.name.isNotBlank()) { "Item needs an ID and name" }
+                        require(change.item.quantity > 0) { "Added item quantity must be positive" }
+                        val existing = next.inventory.firstOrNull { it.itemId == change.item.itemId }
+                        val updated = if (existing == null) next.inventory + change.item
+                        else next.inventory.map {
+                            if (it.itemId == change.item.itemId) it.copy(quantity = it.quantity + change.item.quantity) else it
+                        }
+                        next.copy(inventory = updated)
+                    }
+                    is FusionCampaignChange.RemoveInventory -> {
+                        require(change.quantity > 0) { "Removal quantity must be positive" }
+                        val existing = next.inventory.firstOrNull { it.itemId == change.itemId }
+                            ?: throw IllegalArgumentException("Item not found: ${change.itemId}")
+                        require(existing.quantity >= change.quantity) { "Not enough inventory: ${existing.name}" }
+                        val remaining = existing.quantity - change.quantity
+                        next.copy(inventory = if (remaining == 0) next.inventory.filterNot { it.itemId == change.itemId }
+                            else next.inventory.map { if (it.itemId == change.itemId) it.copy(quantity = remaining) else it })
+                    }
+                    is FusionCampaignChange.RecordEvent -> {
+                        require(change.event.id.isNotBlank()) { "Event needs an ID" }
+                        require(next.events.none { it.id == change.event.id }) { "Duplicate event ID: ${change.event.id}" }
+                        next.copy(events = (next.events + change.event).takeLast(FusionCampaignState.MAX_EVENTS))
+                    }
+                }
+                val errors = next.validate()
+                require(errors.isEmpty()) { errors.joinToString("; ") }
+            }
+        } catch (e: IllegalArgumentException) {
+            return FusionCampaignApplyResult.Rejected(e.message ?: "Invalid campaign change")
+        }
+
+        return FusionCampaignApplyResult.Applied(
+            next.copy(revision = current.revision + 1, updatedAt = System.currentTimeMillis())
+        )
+    }
+
+    private const val MAX_CHANGES = 50
+}
