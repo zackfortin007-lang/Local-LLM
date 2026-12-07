@@ -304,7 +304,7 @@ class ConversationFragment : Fragment() {
                     },
                     confirmButton = {
                         TextButton(
-                            enabled = fusionRequest.isNotBlank() && isModelReady,
+                            enabled = fusionRequest.isNotBlank() && isModelReady && !fusionWorkflowRunning,
                             onClick = {
                                 viewModel.runFusionWorkflow(fusionWorkKind, fusionRequest)
                                 showFusionRunDialog = false
